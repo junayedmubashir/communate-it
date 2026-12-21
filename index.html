@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#0b1020;color:white;font-family:Arial;text-align:center;padding:25px}
 .box{max-width:430px;margin:35px auto;background:#18213a;padding:25px;border-radius:15px}
-input,select,button{width:100%;padding:13px;margin:9px 0;box-sizing:border-box;border-radius:8px;border:0}
+input,select,button{width:100%;padding:13px;margin:9px 0;border-radius:8px;border:0}
 input,select{background:#0b1020;color:white}
 button{background:#6c63ff;color:white;font-weight:bold;cursor:pointer}
 h1{color:#9c91ff}
@@ -55,10 +55,7 @@ p{line-height:1.5}
 <button onclick="logout()">Logout</button>
 </div>
 
-function findChat(){
- document.getElementById("chatMessage").textContent =
- "Searching for a partner...";
-}<script>
+<script>
 const SUPABASE_URL = "https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 
@@ -71,11 +68,16 @@ function msg(text){
   document.getElementById("message").textContent=text;
 }
 
+function findChat(){
+  document.getElementById("chatMessage").textContent =
+  "Searching for a partner...";
+}
+
 function showDashboard(user){
   document.getElementById("authBox").classList.add("hidden");
   document.getElementById("dashboard").classList.remove("hidden");
   document.getElementById("welcome").textContent =
-    "Logged in as " + user.email;
+  "Logged in as " + user.email;
 }
 
 function showLogin(){
@@ -105,10 +107,7 @@ async function signup(){
     options:{data:{age_group,gender}}
   });
 
-  if(error){
-    msg(error.message);
-    return;
-  }
+  if(error){msg(error.message);return;}
 
   if(data.session){
     showDashboard(data.user);
@@ -125,11 +124,7 @@ async function login(){
     email,password
   });
 
-  if(error){
-    msg(error.message);
-    return;
-  }
-
+  if(error){msg(error.message);return;}
   showDashboard(data.user);
 }
 
