@@ -50,11 +50,15 @@ p{line-height:1.5}
 <div class="box hidden" id="dashboard">
 <h2>Welcome to Communate it!</h2>
 <p id="welcome"></p>
-<p>Chat matching will be added in the next step.</p>
+<button onclick="findChat()">🎲 Find Random Chat</button>
+<p id="chatMessage"></p>
 <button onclick="logout()">Logout</button>
 </div>
 
-<script>
+function findChat(){
+ document.getElementById("chatMessage").textContent =
+ "Searching for a partner...";
+}<script>
 const SUPABASE_URL = "https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 
