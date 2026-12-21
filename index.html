@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,8 +29,10 @@ button{
  background:#55e6c1;color:#07111e;
  font-weight:bold;cursor:pointer;
 }
+button:disabled{opacity:.5}
 .hidden{display:none}
 #message{color:#ffd36a}
+#chatMessage{color:#55e6c1}
 </style>
 </head>
 
@@ -62,8 +63,8 @@ button{
 <option value="other">Other</option>
 </select>
 
-<button onclick="signup()">Create Account</button>
-<button onclick="login()">Login</button>
+<button id="signupBtn" onclick="signup()">Create Account</button>
+<button id="loginBtn" onclick="login()">Login</button>
 
 <p id="message"></p>
 </div>
@@ -87,7 +88,8 @@ const SUPABASE_KEY =
 "sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 
 const db = window.supabase.createClient(
-SUPABASE_URL,SUPABASE_KEY
+ SUPABASE_URL,
+ SUPABASE_KEY
 );
 
 function msg(text){
@@ -118,7 +120,9 @@ async function signup(){
  const {data,error}=await db.auth.signUp({
   email,
   password,
-  options:{data:{username,country,age_group,gender}}
+  options:{
+   data:{username,country,age_group,gender}
+  }
  });
 
  if(error){
@@ -127,28 +131,11 @@ async function signup(){
  }
 
  if(!data.session){
-  msg("Please check your email confirmation settings.");
+  msg("Account created. Please confirm your email, then login.");
   return;
  }
 
- const {error:profileError}=await db
- .from("profiles")
- .upsert({
-  id:data.user.id,
-  username:username,
-  country:country,
-  age:null,
-  gender:gender,
-  age_group:age_group
- });
-
- if(profileError){
-  msg("Profile save error: "+profileError.message);
-  return;
- }
-
- showDashboard(data.user);
-
+ await showDashboard(data.user);
 }
 
 async function login(){
@@ -172,8 +159,7 @@ async function login(){
   return;
  }
 
- showDashboard(data.user);
-
+ await showDashboard(data.user);
 }
 
 async function showDashboard(user){
@@ -184,35 +170,37 @@ async function showDashboard(user){
  document.getElementById("welcome").textContent=
  "Logged in as "+user.email;
 
- document.getElementById("profileInfo").textContent=
- "Loading profile...";
+ const info=document.getElementById("profileInfo");
+ info.textContent="Loading profile...";
+
+ const meta=user.user_metadata || {};
 
  const {data,error}=await db
- .from("profiles")
- .select("username,country,gender,age_group")
- .eq("id",user.id)
- .maybeSingle();
+  .from("profiles")
+  .upsert({
+   id:user.id,
+   username:meta.username || user.email.split("@")[0],
+   country:meta.country || "Not set",
+   gender:meta.gender || null,
+   age_group:meta.age_group || null
+  },{onConflict:"id"})
+  .select("username,country,gender,age_group")
+  .single();
 
  if(error){
-  document.getElementById("profileInfo").textContent=
-  "Profile error: "+error.message;
+  info.textContent="Profile error: "+error.message;
   return;
  }
 
- if(data){
-  document.getElementById("profileInfo").textContent=
+ info.textContent=
   "Username: "+data.username+
   " | Country: "+data.country+
-  " | Gender: "+data.gender+
-  " | Group: "+data.age_group;
- }else{
-  document.getElementById("profileInfo").textContent=
-  "Profile not found.";
- }
-
+  " | Gender: "+(data.gender || "Not set")+
+  " | Group: "+(data.age_group || "Not set");
 }
 
 function findChat(){
+
  document.getElementById("chatMessage").textContent=
  "Random matching is not connected yet.";
 }
@@ -228,22 +216,27 @@ async function logout(){
 
  document.getElementById("dashboard").classList.add("hidden");
  document.getElementById("authBox").classList.remove("hidden");
- msg("Logged out successfully.");
 
+ document.getElementById("password").value="";
+ msg("Logged out successfully.");
 }
 
 async function start(){
 
- const {data}=await db.auth.getSession();
+ const {data,error}=await db.auth.getSession();
+
+ if(error){
+  msg(error.message);
+  return;
+ }
 
  if(data.session){
   await showDashboard(data.session.user);
  }
-
 }
 
 start();
-
 </script>
+
 </body>
 </html>
