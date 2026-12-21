@@ -1,97 +1,61 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Communate it</title>
+
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;
- font-family:Arial,sans-serif;
- background:#0b1020;
- color:white;
+ margin:0;font-family:Arial,sans-serif;
+ background:#0b1020;color:white;
 }
 header{
- display:flex;
- justify-content:space-between;
- align-items:center;
- padding:20px 7%;
+ display:flex;justify-content:space-between;
+ align-items:center;padding:20px 7%;
  background:#111a30;
 }
 .logo{font-size:25px;font-weight:bold;color:#55e6c1}
-nav a{
- color:white;text-decoration:none;margin-left:18px;
-}
-.hero{
- text-align:center;
- padding:90px 20px 65px;
-}
+nav a{color:white;text-decoration:none;margin-left:18px}
+.hero{text-align:center;padding:90px 20px 65px}
 .hero h1{font-size:48px;margin-bottom:15px}
 .hero h1 span{color:#55e6c1}
 .hero p{color:#b9c5d8;font-size:17px}
 .btn{
- background:#55e6c1;
- border:0;
- padding:13px 25px;
- border-radius:8px;
- font-weight:bold;
- cursor:pointer;
- margin:8px;
+ background:#55e6c1;border:0;padding:13px 25px;
+ border-radius:8px;font-weight:bold;cursor:pointer;margin:8px;
 }
-.btn2{
- background:transparent;
- border:1px solid #55e6c1;
- color:#55e6c1;
-}
+.btn2{background:transparent;border:1px solid #55e6c1;color:#55e6c1}
 .cards{
- display:flex;
- justify-content:center;
- flex-wrap:wrap;
- gap:22px;
- padding:30px 15px;
+ display:flex;justify-content:center;flex-wrap:wrap;
+ gap:22px;padding:30px 15px;
 }
 .card{
- background:#17223b;
- padding:28px;
- border-radius:15px;
- width:290px;
- text-align:center;
- border:1px solid #293958;
+ background:#17223b;padding:28px;border-radius:15px;
+ width:290px;text-align:center;border:1px solid #293958;
 }
 .card h2{color:#55e6c1}
-footer{
- text-align:center;
- padding:35px;
- color:#9aa9c0;
-}
+footer{text-align:center;padding:35px;color:#9aa9c0}
 .modal{
- display:none;
- position:fixed;
- inset:0;
- background:#000b;
- justify-content:center;
- align-items:center;
- padding:15px;
+ display:none;position:fixed;inset:0;background:#000b;
+ justify-content:center;align-items:center;padding:15px;
+ overflow-y:auto;
 }
 .modal-box{
- background:#17223b;
- padding:28px;
- border-radius:15px;
- width:340px;
- max-width:100%;
+ background:#17223b;padding:28px;border-radius:15px;
+ width:380px;max-width:100%;margin:auto;
 }
-input{
- display:block;
- width:100%;
- padding:12px;
- margin:12px 0;
- border-radius:7px;
- border:0;
+input,select{
+ display:block;width:100%;padding:12px;margin:12px 0;
+ border-radius:7px;border:0;
 }
 .close{float:right;cursor:pointer}
+#status{color:#55e6c1;font-size:14px}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -106,8 +70,8 @@ input{
 <section class="hero" id="home">
  <h1>Connect. <span>Communicate.</span><br>Belong.</h1>
  <p>A place to communicate, make friends and build connections.</p>
- <button class="btn" onclick="showModal()">Get Started</button>
- <button class="btn btn2" onclick="showModal()">Login</button>
+ <button class="btn" onclick="openModal('signup')">Get Started</button>
+ <button class="btn btn2" onclick="openModal('login')">Login</button>
 </section>
 
 <section class="cards" id="community">
@@ -115,14 +79,14 @@ input{
  <div class="card">
   <h2>18+ Community</h2>
   <p>Connect with other adults in a dedicated community.</p>
-  <button class="btn" onclick="showModal()">Join Adults</button>
+  <button class="btn" onclick="openModal('signup')">Join Adults</button>
  </div>
 
  <div class="card">
   <h2>Teen Zone</h2>
-  <p>A separate space for users under 18, with age-appropriate safety protections.</p>
+  <p>A separate space for users under 18.</p>
   <p>Text communication only.</p>
-  <button class="btn" onclick="showModal()">Teen Access</button>
+  <button class="btn" onclick="openModal('signup')">Teen Access</button>
  </div>
 
  <div class="card">
@@ -137,7 +101,7 @@ input{
  <h1>About <span>Us</span></h1>
  <p>Communate it is a communication platform.</p>
  <p>Hosted by JUNAYED MUBASHIR</p>
- <p>From Panchagarh, Bangladesh 🇧🇩</p>
+ <p>Panchagarh, Bangladesh 🇧🇩</p>
 </section>
 
 <footer>
@@ -147,23 +111,184 @@ input{
 <div class="modal" id="loginModal">
  <div class="modal-box">
   <span class="close" onclick="hideModal()">✖</span>
-  <h2>Welcome to Communate it</h2>
-  <input type="text" placeholder="Your name">
-  <input type="email" placeholder="Email address">
-  <input type="password" placeholder="Password">
-  <button class="btn" onclick="alert('Backend registration is not connected yet.')">Continue</button>
-  <p>Registration and age verification will be enabled with the secure backend.</p>
+
+  <h2 id="formTitle">Create Account</h2>
+
+  <form id="authForm">
+
+   <div id="signupFields">
+    <input id="name" type="text" placeholder="Your name" required>
+
+    <select id="gender">
+     <option value="">Select Gender</option>
+     <option value="Male">Male</option>
+     <option value="Female">Female</option>
+    </select>
+
+    <select id="looking">
+     <option value="">Looking For</option>
+     <option value="Male">Male</option>
+     <option value="Female">Female</option>
+    </select>
+
+    <select id="ageGroup">
+     <option value="">Select Age Group</option>
+     <option value="teen">Under 18 (Teen)</option>
+     <option value="adult">18+ (Adult)</option>
+    </select>
+   </div>
+
+   <input id="email" type="email" placeholder="Email address" required>
+   <input id="password" type="password" placeholder="Password (minimum 6 characters)" minlength="6" required>
+
+   <button class="btn" type="submit" id="submitBtn">Create Account</button>
+
+  </form>
+
+  <p id="status"></p>
+
+  <p id="switchText">
+   Already have an account?
+   <a href="#" onclick="switchMode(event,'login')">Login</a>
+  </p>
  </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-function showModal(){
- document.getElementById('loginModal').style.display='flex';
+
+// SUPABASE CONNECTION
+const SUPABASE_URL = "https://xaxlainolsqselumiudj.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+let currentMode = "signup";
+
+function openModal(mode){
+ document.getElementById("loginModal").style.display="flex";
+ setMode(mode);
 }
+
 function hideModal(){
- document.getElementById('loginModal').style.display='none';
+ document.getElementById("loginModal").style.display="none";
 }
+
+function setMode(mode){
+ currentMode = mode;
+
+ document.getElementById("formTitle").innerText =
+ mode === "signup" ? "Create Account" : "Welcome Back";
+
+ document.getElementById("submitBtn").innerText =
+ mode === "signup" ? "Create Account" : "Login";
+
+ document.getElementById("signupFields").style.display =
+ mode === "signup" ? "block" : "none";
+
+ document.getElementById("name").required = mode === "signup";
+ document.getElementById("gender").required = mode === "signup";
+ document.getElementById("looking").required = mode === "signup";
+ document.getElementById("ageGroup").required = mode === "signup";
+
+ document.getElementById("switchText").innerHTML =
+ mode === "signup"
+ ? 'Already have an account? <a href="#" onclick="switchMode(event,\'login\')">Login</a>'
+ : 'New user? <a href="#" onclick="switchMode(event,\'signup\')">Create Account</a>';
+
+ document.getElementById("status").innerText = "";
+}
+
+function switchMode(event,mode){
+ event.preventDefault();
+ setMode(mode);
+}
+
+document.getElementById("authForm").addEventListener("submit",async function(e){
+
+ e.preventDefault();
+
+ const status = document.getElementById("status");
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
+
+ status.innerText = "Please wait...";
+
+ try{
+
+  if(currentMode === "signup"){
+
+   const name = document.getElementById("name").value.trim();
+   const gender = document.getElementById("gender").value;
+   const looking = document.getElementById("looking").value;
+   const ageGroup = document.getElementById("ageGroup").value;
+
+   const {data,error} = await db.auth.signUp({
+    email,
+    password,
+    options:{
+     data:{
+      full_name:name,
+      gender,
+      looking_for:looking,
+      age_group:ageGroup
+     }
+    }
+   });
+
+   if(error) throw error;
+
+   if(data.session){
+    await saveProfile(data.user);
+    status.innerText = "Registration successful!";
+   }else{
+    status.innerText = "Account created! Please verify your email, then login.";
+   }
+
+  }else{
+
+   const {data,error} = await db.auth.signInWithPassword({
+    email,
+    password
+   });
+
+   if(error) throw error;
+
+   await saveProfile(data.user);
+
+   status.innerText = "Login successful! Welcome to Communate it.";
+
+  }
+
+ }catch(error){
+  status.innerText = error.message;
+ }
+
+});
+
+async function saveProfile(user){
+
+ const metadata = user.user_metadata;
+
+ const {error} = await db
+  .from("profiles")
+  .upsert({
+   id:user.id,
+   gender:metadata.gender,
+   looking_for:metadata.looking_for,
+   age_group:metadata.age_group
+  },{onConflict:"id"});
+
+ if(error) throw error;
+
+}
+
 </script>
 
 </body>
-</ht
+</html>
