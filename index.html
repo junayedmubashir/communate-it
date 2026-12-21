@@ -6,18 +6,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Communate it</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:20px;background:#0b1020;color:white;font-family:Arial;text-align:center}
+body{
+ margin:0;padding:20px;
+ background:#0b1020;color:white;
+ font-family:Arial,sans-serif;text-align:center;
+}
 h1{color:#55e6c1}
-.box{max-width:430px;margin:25px auto;padding:25px;background:#18213a;border-radius:15px}
-input,select,button{width:100%;padding:13px;margin:9px 0;border:0;border-radius:8px}
+.box{
+ max-width:430px;margin:25px auto;
+ padding:25px;background:#18213a;
+ border-radius:15px;
+}
+input,select,button{
+ width:100%;padding:13px;margin:9px 0;
+ border:0;border-radius:8px;
+}
 input,select{background:#0b1020;color:white}
-button{background:#55e6c1;color:#07111e;font-weight:bold;cursor:pointer}
+button{
+ background:#55e6c1;color:#07111e;
+ font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.5}
 .hidden{display:none}
 #message{color:#ffd36a}
+#chatMessage{color:#55e6c1}
 </style>
 </head>
+
 <body>
 
 <h1>Communate it</h1>
@@ -25,6 +43,7 @@ button{background:#55e6c1;color:#07111e;font-weight:bold;cursor:pointer}
 
 <div class="box" id="authBox">
 <h2>Create Account / Login</h2>
+
 <input id="username" placeholder="Username">
 <input id="country" placeholder="Country">
 <input id="email" type="email" placeholder="Email">
@@ -40,11 +59,11 @@ button{background:#55e6c1;color:#07111e;font-weight:bold;cursor:pointer}
 <option value="">Select Gender</option>
 <option value="male">Male</option>
 <option value="female">Female</option>
-<option value="other">Other</option>
 </select>
 
-<button onclick="signup()">Create Account</button>
-<button onclick="login()">Login</button>
+<button id="signupBtn" onclick="signup()">Create Account</button>
+<button id="loginBtn" onclick="login()">Login</button>
+
 <p id="message"></p>
 </div>
 
@@ -52,21 +71,33 @@ button{background:#55e6c1;color:#07111e;font-weight:bold;cursor:pointer}
 <h2>Welcome to Communate it!</h2>
 <p id="welcome"></p>
 <p id="profileInfo"></p>
-<button onclick="findChat()">Find Random Chat</button>
+
+<button id="findBtn" onclick="findChat()">Find Random Chat</button>
 <p id="chatMessage"></p>
+
 <button onclick="logout()">Logout</button>
 </div>
 
 <script>
-const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
-const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const SUPABASE_URL =
+"https://xaxlainolsqselumiudj.supabase.co";
 
-function msg(t){
- document.getElementById("message").textContent=t;
+const SUPABASE_KEY =
+"sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+let currentUser = null;
+
+function msg(text){
+ document.getElementById("message").textContent=text;
 }
 
 async function signup(){
+
  const username=document.getElementById("username").value.trim();
  const country=document.getElementById("country").value.trim();
  const email=document.getElementById("email").value.trim();
@@ -78,56 +109,83 @@ async function signup(){
   msg("Please fill in all fields.");
   return;
  }
+
  if(password.length<6){
   msg("Password must be at least 6 characters.");
   return;
  }
 
  msg("Creating account...");
- const {data,error}=await db.auth.signUp({
-  email,password,
-  options:{data:{username,country,age_group,gender}}
- });
- if(error){msg(error.message);return;}
 
- if(!data.session){
-  msg("Check your email to confirm your account, then login.");
+ const {data,error}=await db.auth.signUp({
+  email,
+  password,
+  options:{
+   data:{username,country,age_group,gender}
+  }
+ });
+
+ if(error){
+  msg(error.message);
   return;
  }
- await saveProfile(data.user);
+
+ if(!data.session){
+  msg("Account created. Confirm your email, then login.");
+  return;
+ }
+
+ await showDashboard(data.user);
 }
 
 async function login(){
+
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
- if(!email||!password){msg("Enter email and password.");return;}
+
+ if(!email||!password){
+  msg("Enter email and password.");
+  return;
+ }
 
  msg("Logging in...");
- const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){msg(error.message);return;}
- await saveProfile(data.user);
+
+ const {data,error}=await db.auth.signInWithPassword({
+  email,password
+ });
+
+ if(error){
+  msg(error.message);
+  return;
+ }
+
+ await showDashboard(data.user);
 }
 
-async function saveProfile(user){
- const meta=user.user_metadata||{};
- const profile={
-  id:user.id,
-  username:meta.username||user.email.split("@")[0],
-  country:meta.country||"Not set",
-  gender:meta.gender||null,
-  age_group:meta.age_group||null
- };
+async function showDashboard(user){
+
+ currentUser=user;
 
  document.getElementById("authBox").classList.add("hidden");
  document.getElementById("dashboard").classList.remove("hidden");
- document.getElementById("welcome").textContent="Logged in as "+user.email;
+
+ document.getElementById("welcome").textContent=
+ "Logged in as "+user.email;
 
  const info=document.getElementById("profileInfo");
- info.textContent="Saving profile...";
+ info.textContent="Loading profile...";
+
+ const meta=user.user_metadata||{};
 
  const {data,error}=await db
   .from("profiles")
-  .upsert(profile,{onConflict:"id"})
+  .upsert({
+   id:user.id,
+   username:meta.username||user.email.split("@")[0],
+   country:meta.country||"Not set",
+   gender:meta.gender||null,
+   age_group:meta.age_group||null
+  },{onConflict:"id"})
   .select("username,country,gender,age_group")
   .single();
 
@@ -141,30 +199,92 @@ async function saveProfile(user){
   " | Country: "+data.country+
   " | Gender: "+(data.gender||"Not set")+
   " | Group: "+(data.age_group||"Not set");
+
 }
 
-function findChat(){
- document.getElementById("chatMessage").textContent=
- "Random matching is not connected yet.";
+async function findChat(){
+
+ const button=document.getElementById("findBtn");
+ const box=document.getElementById("chatMessage");
+
+ if(!currentUser){
+  box.textContent="Please login first.";
+  return;
+ }
+
+ button.disabled=true;
+ box.textContent="Searching for a suitable partner...";
+
+ try{
+
+  const {data,error}=await db.rpc("find_random_chat");
+
+  if(error){
+   box.textContent="Matching error: "+error.message;
+   return;
+  }
+
+  if(data && data.length && data[0].matched){
+
+   box.textContent=
+    "Match found! Your chat ID: "+data[0].chat_id+
+    ". Partner ID: "+data[0].partner_id;
+
+  }else{
+
+   box.textContent=
+    "Waiting for an opposite-gender partner in your age group.";
+
+  }
+
+ }catch(error){
+
+  box.textContent="Error: "+error.message;
+
+ }finally{
+
+  button.disabled=false;
+
+ }
 }
 
 async function logout(){
+
  const {error}=await db.auth.signOut();
- if(error){msg(error.message);return;}
+
+ if(error){
+  msg(error.message);
+  return;
+ }
+
+ currentUser=null;
+
  document.getElementById("dashboard").classList.add("hidden");
  document.getElementById("authBox").classList.remove("hidden");
  document.getElementById("password").value="";
+ document.getElementById("chatMessage").textContent="";
+
  msg("Logged out successfully.");
 }
 
 async function start(){
+
  const {data,error}=await db.auth.getSession();
- if(error){msg(error.message);return;}
- if(data.session) await saveProfile(data.session.user);
+
+ if(error){
+  msg(error.message);
+  return;
+ }
+
+ if(data.session){
+  await showDashboard(data.session.user);
+ }
 }
 
 start();
 </script>
+
 </body>
 </html>
+
 
