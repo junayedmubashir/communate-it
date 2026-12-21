@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Communate it</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#0b1020;
+ color:white;
+}
+header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:20px 7%;
+ background:#111a30;
+}
+.logo{font-size:25px;font-weight:bold;color:#55e6c1}
+nav a{
+ color:white;text-decoration:none;margin-left:18px;
+}
+.hero{
+ text-align:center;
+ padding:90px 20px 65px;
+}
+.hero h1{font-size:48px;margin-bottom:15px}
+.hero h1 span{color:#55e6c1}
+.hero p{color:#b9c5d8;font-size:17px}
+.btn{
+ background:#55e6c1;
+ border:0;
+ padding:13px 25px;
+ border-radius:8px;
+ font-weight:bold;
+ cursor:pointer;
+ margin:8px;
+}
+.btn2{
+ background:transparent;
+ border:1px solid #55e6c1;
+ color:#55e6c1;
+}
+.cards{
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:22px;
+ padding:30px 15px;
+}
+.card{
+ background:#17223b;
+ padding:28px;
+ border-radius:15px;
+ width:290px;
+ text-align:center;
+ border:1px solid #293958;
+}
+.card h2{color:#55e6c1}
+footer{
+ text-align:center;
+ padding:35px;
+ color:#9aa9c0;
+}
+.modal{
+ display:none;
+ position:fixed;
+ inset:0;
+ background:#000b;
+ justify-content:center;
+ align-items:center;
+ padding:15px;
+}
+.modal-box{
+ background:#17223b;
+ padding:28px;
+ border-radius:15px;
+ width:340px;
+ max-width:100%;
+}
+input{
+ display:block;
+ width:100%;
+ padding:12px;
+ margin:12px 0;
+ border-radius:7px;
+ border:0;
+}
+.close{float:right;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">Communate it.</div>
+ <nav>
+  <a href="#home">Home</a>
+  <a href="#community">Community</a>
+  <a href="#about">About</a>
+ </nav>
+</header>
+
+<section class="hero" id="home">
+ <h1>Connect. <span>Communicate.</span><br>Belong.</h1>
+ <p>A place to communicate, make friends and build connections.</p>
+ <button class="btn" onclick="showModal()">Get Started</button>
+ <button class="btn btn2" onclick="showModal()">Login</button>
+</section>
+
+<section class="cards" id="community">
+
+ <div class="card">
+  <h2>18+ Community</h2>
+  <p>Connect with other adults in a dedicated community.</p>
+  <button class="btn" onclick="showModal()">Join Adults</button>
+ </div>
+
+ <div class="card">
+  <h2>Teen Zone</h2>
+  <p>A separate space for users under 18, with age-appropriate safety protections.</p>
+  <p>Text communication only.</p>
+  <button class="btn" onclick="showModal()">Teen Access</button>
+ </div>
+
+ <div class="card">
+  <h2>Voice & Video</h2>
+  <p>Audio and video communication with mutual permission.</p>
+  <p>Not available in Teen Zone.</p>
+ </div>
+
+</section>
+
+<section class="hero" id="about">
+ <h1>About <span>Us</span></h1>
+ <p>Communate it is a communication platform.</p>
+ <p>Hosted by JUNAYED MUBASHIR</p>
+ <p>From Panchagarh, Bangladesh 🇧🇩</p>
+</section>
+
+<footer>
+ © 2026 Communate it. All rights reserved.
+</footer>
+
+<div class="modal" id="loginModal">
+ <div class="modal-box">
+  <span class="close" onclick="hideModal()">✖</span>
+  <h2>Welcome to Communate it</h2>
+  <input type="text" placeholder="Your name">
+  <input type="email" placeholder="Email address">
+  <input type="password" placeholder="Password">
+  <button class="btn" onclick="alert('Backend registration is not connected yet.')">Continue</button>
+  <p>Registration and age verification will be enabled with the secure backend.</p>
+ </div>
+</div>
+
+<script>
+function showModal(){
+ document.getElementById('loginModal').style.display='flex';
+}
+function hideModal(){
+ document.getElementById('loginModal').style.display='none';
+}
+</script>
+
+</body>
+</ht
