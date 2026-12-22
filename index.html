@@ -253,6 +253,23 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 
 .typing-indicator{font-size:11px;color:#62e8c5;margin-top:3px;font-style:italic;letter-spacing:.2px;min-height:14px}
 .typing-indicator.hidden{display:none!important}
+
+/* Chat media and call controls */
+.chat-tools{display:flex;align-items:center;gap:6px;flex:none}
+.chat-tool{width:42px!important;height:44px!important;min-width:42px!important;margin:0!important;padding:7px!important;border-radius:12px!important;background:#263a54!important;color:#eaf5ff!important;border:1px solid #405875!important;box-shadow:none!important;font-size:19px!important}
+.chat-tool:hover{border-color:#62e8c5!important}
+#chatMediaInput{display:none}
+#callOverlay{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,18,.94)}
+#callOverlay.active{display:flex}
+.call-card{width:min(720px,100%);padding:20px;border:1px solid #3b526e;border-radius:22px;background:#14243a;text-align:center;box-shadow:0 20px 80px #0009}
+.call-card h3{margin:0 0 10px;color:#8ff0d5}
+#remoteCallVideo{width:100%;max-height:55vh;background:#050b14;border-radius:15px;object-fit:contain}
+#localCallVideo{width:120px;height:90px;object-fit:cover;border:2px solid #62e8c5;border-radius:12px;background:#050b14}
+.call-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.call-actions button{width:auto;min-width:110px;margin:0}
+.call-actions .decline{background:#a83e55!important;color:white!important}
+.call-actions .secondary{background:#30445e!important;color:white!important}
+@media(max-width:600px){.chat-tools{gap:4px}.chat-tool{width:37px!important;min-width:37px!important;height:42px!important;padding:5px!important;font-size:17px!important}.chat-compose{gap:5px!important}}
 </style>
 </head>
 <body>
@@ -379,9 +396,35 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div class="chat-compose">
 <div id="emojiPicker" class="emoji-picker hidden" aria-label="Choose an emoji"><button type="button" onclick='insertChatEmoji("😀")'>😀</button><button type="button" onclick='insertChatEmoji("😂")'>😂</button><button type="button" onclick='insertChatEmoji("🥰")'>🥰</button><button type="button" onclick='insertChatEmoji("😍")'>😍</button><button type="button" onclick='insertChatEmoji("😉")'>😉</button><button type="button" onclick='insertChatEmoji("😊")'>😊</button><button type="button" onclick='insertChatEmoji("😎")'>😎</button><button type="button" onclick='insertChatEmoji("😭")'>😭</button><button type="button" onclick='insertChatEmoji("😡")'>😡</button><button type="button" onclick='insertChatEmoji("🥳")'>🥳</button><button type="button" onclick='insertChatEmoji("❤️")'>❤️</button><button type="button" onclick='insertChatEmoji("💕")'>💕</button><button type="button" onclick='insertChatEmoji("👍")'>👍</button><button type="button" onclick='insertChatEmoji("👎")'>👎</button><button type="button" onclick='insertChatEmoji("🙏")'>🙏</button><button type="button" onclick='insertChatEmoji("👏")'>👏</button><button type="button" onclick='insertChatEmoji("🔥")'>🔥</button><button type="button" onclick='insertChatEmoji("🎉")'>🎉</button><button type="button" onclick='insertChatEmoji("✨")'>✨</button><button type="button" onclick='insertChatEmoji("💯")'>💯</button></div>
 <button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
+<div class="chat-tools" aria-label="Chat tools">
+<input id="chatMediaInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="uploadChatPhoto(event)">
+<button type="button" class="chat-tool" title="Send photo" aria-label="Send photo" onclick="document.getElementById('chatMediaInput').click()">📷</button>
+<button type="button" class="chat-tool" title="Audio call" aria-label="Audio call" onclick="startChatCall(false)">📞</button>
+<button type="button" class="chat-tool" title="Video call" aria-label="Video call" onclick="startChatCall(true)">📹</button>
+</div><button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
 <textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)" oninput="notifyTyping()"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
+</div>
+<div id="callOverlay" role="dialog" aria-modal="true" aria-label="Audio and video call">
+ <div class="call-card">
+  <h3 id="callTitle">Communate it Call</h3>
+  <p id="callStatus">Connecting...</p>
+  <video id="remoteCallVideo" autoplay playsinline></video>
+  <div style="display:flex;justify-content:center;margin-top:10px"><video id="localCallVideo" autoplay muted playsinline></video></div>
+  <div class="call-actions" id="incomingCallActions">
+   <button type="button" onclick="acceptChatCall()">Accept</button>
+   <button type="button" class="decline" onclick="declineChatCall()">Decline</button>
+  </div>
+  <div class="call-actions hidden" id="activeCallActions">
+   <button type="button" class="secondary" onclick="toggleCallMute()">Mute</button>
+   <button type="button" class="secondary" onclick="toggleCallCamera()">Camera</button>
+   <button type="button" class="decline" onclick="endChatCall()">End Call</button>
+  </div>
+ </div>
+</div>
+
+<footer class="creator-footer"></div>
 </div>
 
 
@@ -402,6 +445,107 @@ if(!panel.classList.contains("hidden"))renderFriends();
 }
 
 
+let callChannel=null,callRoomId=null,callIsGroup=false,callLocalStream=null,callPeers=new Map(),callPendingOffer=null,callModeVideo=false,callMuted=false,callCameraOff=false;
+const rtcConfig={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]};
+function callTopic(){return "call-"+callRoomId;}
+function showCallOverlay(incoming=false){
+document.getElementById("callOverlay").classList.add("active");
+document.getElementById("incomingCallActions").classList.toggle("hidden",!incoming);
+document.getElementById("activeCallActions").classList.toggle("hidden",incoming);
+}
+function setupCallChannel(roomId,isGroup){
+stopCallChannel();callRoomId=roomId;callIsGroup=isGroup;
+callChannel=db.channel("call-"+roomId,{config:{broadcast:{self:false}}});
+callChannel.on("broadcast",{event:"signal"},async({payload})=>{if(!payload||payload.from===currentUser?.id)return;if(payload.to&&payload.to!==currentUser?.id)return;await handleCallSignal(payload);});
+callChannel.subscribe();
+}
+async function sendCallSignal(type,to,data={}){
+if(!callChannel)return;
+await callChannel.send({type:"broadcast",event:"signal",payload:{type,from:currentUser.id,to,room:callRoomId,...data}});
+}
+async function ensureCallPeer(peerId){
+if(callPeers.has(peerId))return callPeers.get(peerId);
+const pc=new RTCPeerConnection(rtcConfig);callPeers.set(peerId,pc);
+(callLocalStream?.getTracks()||[]).forEach(track=>pc.addTrack(track,callLocalStream));
+pc.onicecandidate=e=>{if(e.candidate)sendCallSignal("ice",peerId,{candidate:e.candidate.toJSON()});};
+pc.ontrack=e=>{const remote=document.getElementById("remoteCallVideo");let stream=remote.srcObject;if(!stream){stream=new MediaStream();remote.srcObject=stream;}e.streams[0].getTracks().forEach(t=>{if(!stream.getTracks().some(x=>x.id===t.id))stream.addTrack(t);});};
+pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"||pc.connectionState==="disconnected")document.getElementById("callStatus").textContent="Connection interrupted. Trying to reconnect...";};
+return pc;
+}
+async function startChatCall(video){
+if(!activeChatId&&!activeGroupId)return;
+try{
+callModeVideo=!!video;setupCallChannel(activeGroupId||activeChatId,!!activeGroupId);
+callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callModeVideo});
+document.getElementById("localCallVideo").srcObject=callLocalStream;
+document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVideo);
+document.getElementById("remoteCallVideo").classList.toggle("hidden",!callModeVideo);
+document.getElementById("callTitle").textContent=callModeVideo?"Video call":"Audio call";
+document.getElementById("callStatus").textContent="Calling...";
+showCallOverlay(false);
+await sendCallSignal("invite",null,{video:callModeVideo});
+}catch(e){chatMsg("Could not start call: "+(e.message||"Please allow camera/microphone access."));await endChatCall();}
+}
+async function handleCallSignal(p){
+if(p.type==="invite"){
+if(callRoomId!==p.room)setupCallChannel(p.room,!!activeGroupId);
+callModeVideo=!!p.video;callPendingOffer=null;
+document.getElementById("callTitle").textContent=callModeVideo?"Incoming video call":"Incoming audio call";
+document.getElementById("callStatus").textContent="Someone is calling you.";
+document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVideo);
+document.getElementById("remoteCallVideo").classList.toggle("hidden",!callModeVideo);
+showCallOverlay(true);return;
+}
+if(p.type==="accept"){
+if(!callLocalStream)return;
+const pc=await ensureCallPeer(p.from);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal("offer",p.from,{description:pc.localDescription.toJSON()});return;
+}
+if(p.type==="offer"){
+const pc=await ensureCallPeer(p.from);await pc.setRemoteDescription(p.description);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal("answer",p.from,{description:pc.localDescription.toJSON()});document.getElementById("callStatus").textContent="Connected";return;
+}
+if(p.type==="answer"){const pc=callPeers.get(p.from);if(pc){await pc.setRemoteDescription(p.description);document.getElementById("callStatus").textContent="Connected";}return;}
+if(p.type==="ice"){const pc=callPeers.get(p.from);if(pc&&p.candidate)try{await pc.addIceCandidate(p.candidate);}catch(e){console.warn(e);}return;}
+if(p.type==="decline"||p.type==="end"){document.getElementById("callStatus").textContent=p.type==="decline"?"Call declined.":"Call ended.";if(!callPeers.size)await endChatCall(false);}
+}
+async function acceptChatCall(){
+try{
+callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callModeVideo});
+document.getElementById("localCallVideo").srcObject=callLocalStream;
+document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVideo);
+document.getElementById("remoteCallVideo").classList.toggle("hidden",!callModeVideo);
+document.getElementById("callStatus").textContent="Joining call...";
+document.getElementById("incomingCallActions").classList.add("hidden");document.getElementById("activeCallActions").classList.remove("hidden");
+await sendCallSignal("accept",null);
+}catch(e){chatMsg("Could not join call: "+e.message);await endChatCall();}
+}
+async function declineChatCall(){await sendCallSignal("decline",null);await endChatCall(false);}
+function toggleCallMute(){if(!callLocalStream)return;callMuted=!callMuted;callLocalStream.getAudioTracks().forEach(t=>t.enabled=!callMuted);document.querySelector("#activeCallActions button").textContent=callMuted?"Unmute":"Mute";}
+function toggleCallCamera(){if(!callLocalStream)return;callCameraOff=!callCameraOff;callLocalStream.getVideoTracks().forEach(t=>t.enabled=!callCameraOff);}
+async function endChatCall(send=true){
+if(send&&callChannel)await sendCallSignal("end",null);
+callPeers.forEach(pc=>pc.close());callPeers.clear();
+if(callLocalStream){callLocalStream.getTracks().forEach(t=>t.stop());callLocalStream=null;}
+document.getElementById("localCallVideo").srcObject=null;document.getElementById("remoteCallVideo").srcObject=null;
+document.getElementById("callOverlay").classList.remove("active");
+document.getElementById("incomingCallActions").classList.remove("hidden");document.getElementById("activeCallActions").classList.add("hidden");
+callMuted=false;callCameraOff=false;
+}
+function stopCallChannel(){endChatCall(false);if(callChannel){callChannel.unsubscribe();callChannel=null;}callRoomId=null;}
+async function uploadChatPhoto(event){
+const file=event.target.files?.[0];event.target.value="";
+if(!file||(!activeChatId&&!activeGroupId)||!currentUser)return;
+if(file.size>10*1024*1024){chatMsg("Photo must be 10 MB or smaller.");return;}
+if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){chatMsg("Choose a JPG, PNG, WEBP, or GIF image.");return;}
+const room=activeGroupId||activeChatId;const ext=({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"})[file.type];
+const path=room+"/"+currentUser.id+"-"+crypto.randomUUID()+"."+ext;
+chatMsg("Uploading photo...");
+const {error:uploadError}=await db.storage.from("chat-media").upload(path,file,{contentType:file.type,upsert:false});
+if(uploadError){chatMsg("Photo upload failed: "+uploadError.message);return;}
+const content="[[IMAGE:"+path+"]]";
+const result=activeGroupId?await db.from("group_messages").insert({room_id:room,sender_id:currentUser.id,content}):await db.from("messages").insert({chat_id:room,sender_id:currentUser.id,content});
+if(result.error){chatMsg("Photo message failed: "+result.error.message);return;}
+chatMsg("Photo sent.");await loadMessages();
+}
 const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -422,6 +566,7 @@ const indicator=document.getElementById("typingIndicator");
 if(indicator)indicator.classList.add("hidden");
 }
 function startTypingChannel(roomId,isGroup){
+setupCallChannel(roomId,isGroup);function startTypingChannel(roomId,isGroup){
 stopTypingChannel();
 const topic=(isGroup?"group-typing-":"chat-typing-")+roomId;
 typingChannel=db.channel(topic,{config:{broadcast:{self:false}}});
@@ -454,6 +599,8 @@ if(typingChannel&&currentUser)typingChannel.send({type:"broadcast",event:"typing
 },1500);
 }
 function stopTimers(){
+stopCallChannel();
+stopTypingChannel();function stopTimers(){
 stopTypingChannel();
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 if(messageTimer){clearInterval(messageTimer);messageTimer=null}
@@ -761,7 +908,11 @@ line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const who=document.createElement("small");
 who.style.cssText="display:block;font-size:10px;opacity:.7;margin-bottom:4px";
 who.textContent=item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member");
-const body=document.createElement("div");body.textContent=item.content;
+const body=document.createElement("div");
+if(typeof item.content==="string"&&item.content.startsWith("[[IMAGE:")&&item.content.endsWith("]]")){
+const path=item.content.slice(8,-2);const {data:photo}=await db.storage.from("chat-media").createSignedUrl(path,3600);
+if(photo?.signedUrl){const img=document.createElement("img");img.src=photo.signedUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
+}else body.textContent=item.content;
 line.append(who,body);
 groupBox.appendChild(line);
 });
@@ -814,7 +965,11 @@ box.replaceChildren();
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const body=document.createElement("div");
-body.textContent=item.content;
+if(typeof item.content==="string"&&item.content.startsWith("[[IMAGE:")&&item.content.endsWith("]]")){
+const path=item.content.slice(8,-2);
+const {data:photo}=await db.storage.from("chat-media").createSignedUrl(path,3600);
+if(photo?.signedUrl){const img=document.createElement("img");img.src=photo.signedUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
+}else body.textContent=item.content;
 line.appendChild(body);
 if(item.sender_id===currentUser.id){
 const receipt=document.createElement("small");
