@@ -252,6 +252,7 @@ matchTimer=setInterval(checkForMatch,2000);
 chatMsg("Matching error: "+error.message);
 searching=false;
 btn.disabled=false;
+document.getElementById("findGroupBtn").disabled=false;
 document.getElementById("cancelSearchBtn").classList.add("hidden");
 }
 }
@@ -394,6 +395,11 @@ document.getElementById("findGroupBtn").disabled=false;
 chatMsg("This group has ended. Find another group.");
 return;
 }
+const {data:members,error:membersError}=await db.from("group_members")
+.select("user_id,joined_at").eq("room_id",groupId).order("joined_at",{ascending:true});
+if(membersError)throw membersError;
+const aliases={};
+(members||[]).forEach((member,index)=>aliases[member.user_id]="Member "+(index+1));
 const {data:groupData,error:groupMsgError}=await db.from("group_messages")
 .select("id,sender_id,content,created_at").eq("room_id",groupId).order("created_at",{ascending:true});
 if(groupMsgError)throw groupMsgError;
@@ -403,7 +409,11 @@ groupBox.replaceChildren();
 (groupData||[]).forEach(item=>{
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
-line.textContent=item.content;
+const who=document.createElement("small");
+who.style.cssText="display:block;font-size:10px;opacity:.7;margin-bottom:4px";
+who.textContent=item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member");
+const body=document.createElement("div");body.textContent=item.content;
+line.append(who,body);
 groupBox.appendChild(line);
 });
 groupBox.scrollTop=groupBox.scrollHeight;
