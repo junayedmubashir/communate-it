@@ -645,22 +645,41 @@ if(callChannel){callChannel.unsubscribe();callChannel=null;}
 callRoomId=null;callIsGroup=false;
 }
 async function uploadChatPhoto(event){
-const file=event.target.files?.[0];event.target.value="";
-const room=activeGroupId||activeChatId;const isGroup=!!activeGroupId;const sender=currentUser?.id;
-if(!file||!room||!sender)return;
+const input=event.target;
+const file=input.files?.[0];
+input.value="";
+const room=activeGroupId||activeChatId;
+const isGroup=!!activeGroupId;
+const sender=currentUser?.id;
+if(!file)return;
+if(!room||!sender){chatMsg("Open a chat before sending a photo.");return;}
 if(file.size>10*1024*1024){chatMsg("Photo must be 10 MB or smaller.");return;}
-if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){chatMsg("Choose a JPG, PNG, WEBP, or GIF image.");return;}
-const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[file.type];
+const extension=(file.name.split(".").pop()||"").toLowerCase();
+const mimeByExtension={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif"};
+const mime=file.type||mimeByExtension[extension];
+if(!["image/jpeg","image/png","image/webp","image/gif"].includes(mime)){chatMsg("Choose a JPG, PNG, WEBP, or GIF image (max 10 MB).");return;}
+const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[mime];
 const path=room+"/"+sender+"-"+crypto.randomUUID()+"."+ext;
 chatMsg("Uploading photo...");
-const {error:uploadError}=await db.storage.from("chat-media").upload(path,file,{contentType:file.type,upsert:false});
-if(uploadError){chatMsg("Photo upload failed: "+uploadError.message);return;}
+try{
+const {error:uploadError}=await db.storage.from("chat-media").upload(path,file,{contentType:mime,upsert:false});
+if(uploadError)throw new Error("Storage: "+uploadError.message);
 const content="[[IMAGE:"+path+"]]";
 const result=isGroup
 ?await db.from("group_messages").insert({room_id:room,sender_id:sender,content})
 :await db.from("messages").insert({chat_id:room,sender_id:sender,content});
-if(result.error){chatMsg("Photo message failed: "+result.error.message);return;}
-if((isGroup&&activeGroupId===room)||(!isGroup&&activeChatId===room)){chatMsg("Photo sent.");await loadMessages();}
+if(result.error){
+await db.storage.from("chat-media").remove([path]);
+throw new Error("Message: "+result.error.message);
+}
+if((isGroup&&activeGroupId===room)||(!isGroup&&activeChatId===room)){
+chatMsg("Photo sent.");
+await loadMessages();
+}
+}catch(error){
+console.error("Communate it photo upload:",error);
+chatMsg("Photo failed: "+(error?.message||"Please try again."));
+}
 }
 const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
