@@ -287,6 +287,16 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 .msg-menu button:hover{background:#ffffff16!important}
 .msg-menu button.danger{color:#ff9aaa!important}
 .msg-reply-btn,.msg-delete-btn{display:none!important}
+
+#adminReportsList{display:flex;flex-direction:column;gap:10px}
+.admin-report-card{padding:13px;border:1px solid #344761;border-radius:12px;background:#17263d}
+.admin-report-card p{margin:6px 0;color:#cbd8e9;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.admin-report-card .admin-report-meta{color:#91a5c0;font-size:11px}
+.admin-report-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.admin-report-actions button{width:auto;margin:0;padding:8px 11px;font-size:11px;box-shadow:none}
+.admin-report-actions .admin-review{background:#344d70;color:#eef5ff}
+.admin-report-actions .admin-resolve{background:#168b78;color:#fff}
+.admin-report-actions .admin-dismiss{background:#513447;color:#ffdce5}
 </style>
 </head>
 <body>
@@ -351,6 +361,15 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
   <p style="margin:7px 0;color:#cbd8e9">Public Code: <strong id="myProfileCode" style="color:#9af3dc;letter-spacing:.6px">Loading...</strong></p>
   <p style="margin:7px 0 12px;color:#91a5c0;font-size:12px">Share your Public Code when someone needs to identify your account. It is not your password.</p>
   <button type="button" onclick="copyMyPublicCode()" style="width:auto;margin:0;padding:9px 14px">Copy Public Code</button>
+</div>
+<button type="button" id="adminPanelBtn" class="hidden" onclick="toggleAdminPanel()" style="width:auto;margin:0 0 14px;padding:10px 16px;background:linear-gradient(110deg,#9584ff,#7869df);color:#fff;border:1px solid #a99aff;border-radius:20px;box-shadow:none">🛡️ Admin Panel</button>
+<div id="adminPanel" class="hidden" style="margin:0 0 16px;padding:16px;background:#101d31;border:1px solid #6556a8;border-radius:14px;text-align:left">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <h3 style="margin:0;color:#c2b8ff">Report Management</h3>
+    <button type="button" onclick="loadAdminReports()" style="width:auto;margin:0;padding:7px 11px;background:#263650;color:#eaf0fb;border:1px solid #43536e;box-shadow:none">Refresh</button>
+  </div>
+  <p id="adminReportStatus" style="color:#aebed4;font-size:12px;margin:10px 0">Loading reports...</p>
+  <div id="adminReportsList"></div>
 </div>
 <button id="logoutBtn" onclick="logout()" style="width:auto;display:block;margin:0 0 14px auto;padding:9px 16px;background:#263650;color:#eaf0fb;border:1px solid #43536e;border-radius:20px;box-shadow:none">Log Out</button>
 <div id="accountControls" style="display:flex;gap:9px;flex-wrap:wrap;margin:0 0 14px">
@@ -809,6 +828,81 @@ try{await navigator.clipboard.writeText(code);chatMsg("Public Code copied.");}
 catch(error){chatMsg("Could not copy. Please select and copy the code.");}
 }
 
+async function refreshAdminAccess(){
+const button=document.getElementById("adminPanelBtn");
+if(!button)return;
+button.classList.add("hidden");
+const {data,error}=await db.rpc("is_admin");
+if(!error&&data===true)button.classList.remove("hidden");
+}
+function toggleAdminPanel(){
+const panel=document.getElementById("adminPanel");
+if(!panel)return;
+panel.classList.toggle("hidden");
+if(!panel.classList.contains("hidden"))loadAdminReports();
+}
+async function loadAdminReports(){
+const status=document.getElementById("adminReportStatus");
+const list=document.getElementById("adminReportsList");
+if(!status||!list)return;
+status.textContent="Loading reports...";
+list.replaceChildren();
+const {data,error}=await db.rpc("admin_list_reports");
+if(error){status.textContent="Could not load reports: "+error.message;return;}
+const reports=Array.isArray(data)?data:[];
+status.textContent=reports.length?("Showing "+reports.length+" latest reports."):"No reports have been submitted.";
+reports.forEach(report=>{
+const card=document.createElement("article");
+card.className="admin-report-card";
+const heading=document.createElement("strong");
+heading.textContent=(report.reported_username||"Unknown user")+" · "+(report.reported_code||"No Public Code");
+heading.style.color="#f1f6ff";
+const meta=document.createElement("p");
+meta.className="admin-report-meta";
+meta.textContent="Reported by "+(report.reporter_username||"Unknown")+" ("+(report.reporter_code||"No code")+") · "+new Date(report.created_at).toLocaleString();
+const reason=document.createElement("p");
+reason.textContent="Reason: "+report.reason;
+const context=document.createElement("p");
+context.textContent="Context: "+(report.context_type||"unknown")+" chat";
+const details=document.createElement("p");
+details.textContent="Details: "+(report.details||"None provided");
+const state=document.createElement("p");
+state.className="admin-report-meta";
+state.textContent="Status: "+report.status;
+card.append(heading,meta,reason,context,details,state);
+if(report.status==="pending"||report.status==="reviewed"){
+const actions=document.createElement("div");
+actions.className="admin-report-actions";
+if(report.status==="pending"){
+const review=document.createElement("button");
+review.className="admin-review";
+review.textContent="Mark Reviewed";
+review.onclick=()=>setAdminReportStatus(report.report_id,"reviewed");
+actions.appendChild(review);
+}
+const resolve=document.createElement("button");
+resolve.className="admin-resolve";
+resolve.textContent="Resolve";
+resolve.onclick=()=>setAdminReportStatus(report.report_id,"resolved");
+const dismiss=document.createElement("button");
+dismiss.className="admin-dismiss";
+dismiss.textContent="Dismiss";
+dismiss.onclick=()=>setAdminReportStatus(report.report_id,"dismissed");
+actions.append(resolve,dismiss);
+card.appendChild(actions);
+}
+list.appendChild(card);
+});
+}
+async function setAdminReportStatus(reportId,newStatus){
+const status=document.getElementById("adminReportStatus");
+if(status)status.textContent="Updating report...";
+const {data,error}=await db.rpc("admin_set_report_status",{p_report_id:reportId,p_status:newStatus});
+if(error){if(status)status.textContent="Could not update report: "+error.message;return;}
+if(data!==true){if(status)status.textContent="Report was not found.";return;}
+await loadAdminReports();
+}
+
 async function showDashboard(user){
 currentUser=user;
 if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null;}
@@ -845,6 +939,7 @@ document.getElementById("profileInfo").textContent=
 document.getElementById("myProfileUsername").textContent=data.username||"Anonymous";
 const {data:codeRow,error:codeError}=await db.from("profiles").select("public_code").eq("id",user.id).maybeSingle();
 document.getElementById("myProfileCode").textContent=codeError?"Unavailable":(codeRow?.public_code||"Not generated");
+await refreshAdminAccess();
 document.getElementById("welcome").textContent="Welcome, "+data.username+"!";
 await updatePresence(true);
 presenceTimer=setInterval(()=>updatePresence(true),30000);
