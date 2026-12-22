@@ -78,6 +78,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 
 /* Communate it — refined, welcoming interface */
+/* One-tap quick replies */
+.quick-replies{padding:9px max(14px,calc((100% - 900px)/2)) 5px;background:#111d31;border-top:1px solid rgba(157,181,216,.1)}
+.quick-replies-title{font-size:11px;color:#91a5c0;margin:0 0 7px 3px;letter-spacing:.3px}
+.quick-replies-list{display:flex;gap:7px;overflow-x:auto;padding:1px 2px 7px;scrollbar-width:thin;scrollbar-color:#435775 transparent}
+.quick-reply{flex:0 0 auto;width:auto;margin:0;padding:8px 12px;border-radius:18px;background:#1d3047;color:#dce9f8;border:1px solid #3a506b;box-shadow:none;font-size:12px;font-weight:600;white-space:nowrap}
+.quick-reply:not(:disabled):hover{background:#25435a;border-color:#62e8c5;box-shadow:none}
+@media(max-width:600px){.quick-replies{padding:8px 9px 3px}.quick-reply{font-size:11px;padding:7px 10px}.quick-replies-title{font-size:10px}}
+
 :root{color-scheme:dark;--ink:#eef5ff;--muted:#9fb0c8;--panel:rgba(24,35,58,.88);--line:rgba(157,181,216,.16);--mint:#62e8c5;--violet:#9b8cff}
 html{min-height:100%;background:#0a1020;scroll-behavior:smooth}
 body{min-height:100vh;padding:34px 18px 60px;background:radial-gradient(ellipse at 12% 4%,rgba(76,112,190,.2),transparent 34%),radial-gradient(ellipse at 88% 20%,rgba(104,82,190,.16),transparent 32%),linear-gradient(145deg,#0a1020 0%,#101a2d 55%,#0b1424 100%);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.1px}
@@ -238,6 +246,23 @@ body{padding:24px 13px 40px}
 </div>
 <div id="messages"></div>
 
+<div class="quick-replies" aria-label="Quick messages">
+<div class="quick-replies-title">Quick messages</div>
+<div class="quick-replies-list">
+<button type="button" class="quick-reply" onclick="sendQuickMessage('আসসালামু আলাইকুম')">আসসালামু আলাইকুম</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('ওয়ালাইকুম আসসালাম')">ওয়ালাইকুম আসসালাম</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('কেমন আছেন?')">কেমন আছেন?</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('আলহামদুলিল্লাহ, ভালো আছি')">আলহামদুলিল্লাহ</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('ভালো')">ভালো</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('ঠিক আছে')">ঠিক আছে</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('ওকে')">ওকে</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('Good!')">Good</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('ধন্যবাদ')">ধন্যবাদ</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('আবার কথা হবে, ফি আমানিল্লাহ')">ফি আমানিল্লাহ</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('আপনার সঙ্গে কথা বলে ভালো লাগল')">ভালো লাগল</button>
+<button type="button" class="quick-reply" onclick="sendQuickMessage('বিদায়')">বিদায়</button>
+</div>
+</div>
 <div class="chat-compose">
 <textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
@@ -622,6 +647,13 @@ box.appendChild(line);
 box.scrollTop=box.scrollHeight;
 }catch(error){chatMsg("Message loading error: "+error.message)}
 finally{loadingMessages=false}
+}
+
+function sendQuickMessage(text){
+if(!text||(!activeChatId&&!activeGroupId))return;
+const input=document.getElementById("messageInput");
+input.value=text;
+sendMessage();
 }
 
 async function sendMessage(){
