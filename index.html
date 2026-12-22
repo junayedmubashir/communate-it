@@ -172,6 +172,25 @@ body{padding:24px 13px 40px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+
+/* Extra welcoming visual polish */
+header{position:relative;isolation:isolate;padding:22px 18px 8px}
+header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transform:translateX(-50%);width:min(680px,100%);height:260px;background:radial-gradient(ellipse,rgba(98,232,197,.11),rgba(155,140,255,.07) 42%,transparent 72%);filter:blur(12px);pointer-events:none}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 auto 14px;padding:7px 13px;border:1px solid rgba(98,232,197,.25);border-radius:999px;background:rgba(98,232,197,.07);color:#9af3dc;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
+.hero-eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:#62e8c5;box-shadow:0 0 12px #62e8c5}
+.hero-features{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin:20px auto 0}
+.hero-feature{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid rgba(157,181,216,.16);border-radius:13px;background:rgba(21,34,56,.72);color:#dce8f7;font-size:12px;font-weight:650;box-shadow:0 7px 22px rgba(0,0,0,.12)}
+.hero-feature span{font-size:15px}
+#authBox{position:relative;overflow:hidden}
+#authBox:before{content:"";position:absolute;top:0;left:30px;right:30px;height:1px;background:linear-gradient(90deg,transparent,rgba(98,232,197,.75),rgba(155,140,255,.65),transparent)}
+#enterBtn{position:relative;overflow:hidden}
+#enterBtn:after{content:"";position:absolute;top:-80%;left:-35%;width:24%;height:260%;transform:rotate(25deg);background:rgba(255,255,255,.2);transition:left .55s ease}
+#enterBtn:hover:after{left:120%}
+#findBtn{background:linear-gradient(110deg,#62e8c5,#49cbb7);color:#071821}
+#dashboard{position:relative;overflow:hidden}
+#dashboard:after{content:"";position:absolute;right:-70px;top:-90px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,rgba(155,140,255,.13),transparent 68%);pointer-events:none}
+@media(max-width:600px){header{padding:14px 4px 5px}.hero-features{gap:7px;margin-top:16px}.hero-feature{font-size:11px;padding:8px 10px}}
+
 </style>
 </head>
 <body>
@@ -197,6 +216,14 @@ body{padding:24px 13px 40px}
 <p class="brand-tagline">Meet people. Make connections.</p>
 <p style="max-width:620px;margin:0 auto 22px;color:#c4d0e0;line-height:1.6">Communate it is an online chat community where you can meet new people, start one-to-one conversations and join group chats.</p>
 </header>
+
+<div class="hero-eyebrow">A FRIENDLIER PLACE TO CONNECT</div>
+<div class="hero-features" aria-label="Community features">
+  <div class="hero-feature"><span>💬</span> One-to-one chat</div>
+  <div class="hero-feature"><span>👥</span> Group conversations</div>
+  <div class="hero-feature"><span>✨</span> Meet someone new</div>
+</div>
+
 
 <div class="box" id="authBox">
 <h2>Join Communate it</h2>
