@@ -692,7 +692,7 @@ const isGroup=!!activeGroupId;
 const sender=currentUser?.id;
 if(!file)return;
 if(!room||!sender){chatMsg("Open a chat before sending a photo.");return;}
-if(file.size>10*1024*1024){chatMsg("Photo must be 10 MB or smaller.");return;}
+if(file.size>10*1024*1024-16){chatMsg("Photo must be 10 MB or smaller.");return;}
 const extension=(file.name.split(".").pop()||"").toLowerCase();
 const mimeByExtension={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif"};
 const mime=file.type||mimeByExtension[extension];
@@ -1053,7 +1053,7 @@ document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
 document.getElementById("chatPartnerName").textContent="Anonymous";
 document.getElementById("partnerStatus").textContent="Connected · Random chat";
-document.getElementById("chatRoomNote").textContent="You are connected. Say hello!";
+document.getElementById("chatRoomNote").textContent="🔒 New messages and photos are end-to-end encrypted. Keep this browser data safe; clearing it may lock encrypted history. Older messages are not retroactively encrypted.";
 document.getElementById("sendBtn").disabled=false;
 
 loadPartnerInfo(chatId);
@@ -1723,7 +1723,7 @@ document.getElementById("chatAddFriendBtn").classList.add("hidden");
 document.getElementById("chatSafetyActions").classList.add("hidden");
 document.getElementById("chatPartnerName").textContent="Random Group";
 document.getElementById("partnerStatus").textContent="4 members · Same age group";
-document.getElementById("chatRoomNote").textContent="Be respectful. Everyone in this room can see your messages.";
+document.getElementById("chatRoomNote").textContent="🔒 New messages and photos are end-to-end encrypted. Keep this browser data safe; clearing it may lock encrypted history. Older messages are not retroactively encrypted.";
 document.getElementById("sendBtn").disabled=false;
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
