@@ -265,6 +265,15 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <p id="welcome"></p>
 <p id="profileInfo"></p>
 <button id="logoutBtn" onclick="logout()" style="width:auto;display:block;margin:0 0 14px auto;padding:9px 16px;background:#263650;color:#eaf0fb;border:1px solid #43536e;border-radius:20px;box-shadow:none">Log Out</button>
+<div id="accountControls" style="display:flex;gap:9px;flex-wrap:wrap;margin:0 0 14px">
+<button type="button" onclick="addAnotherAccount()" style="flex:1;min-width:150px;margin:0;background:linear-gradient(110deg,#9584ff,#7869df);color:#fff">＋ Add Another Account</button>
+<button type="button" onclick="toggleAccountList()" style="flex:1;min-width:150px;margin:0;background:#263650;color:#eaf0fb;border:1px solid #43536e;box-shadow:none">⇄ Switch Account</button>
+</div>
+<div id="savedAccountsPanel" class="hidden" style="margin:0 0 16px;padding:14px;background:#101d31;border:1px solid #344761;border-radius:14px;text-align:left">
+<strong style="display:block;color:#62e8c5;margin-bottom:8px">Saved accounts on this device</strong>
+<div id="savedAccountsList"></div>
+<p style="font-size:11px;color:#91a5c0;margin:8px 0 0">Accounts are saved only in this browser on this device.</p>
+</div>
 <button id="findBtn" onclick="findChat()">Find Random Chat</button>
 <button id="cancelSearchBtn" class="hidden" onclick="cancelSearch()" style="background:#293950;color:white">Cancel Search</button>
 <button id="findGroupBtn" onclick="findGroup()" style="background:#8b7cf6;color:white">Find Random Group (4 people)</button>
@@ -370,6 +379,7 @@ const btn=document.getElementById("enterBtn");
 btn.disabled=true;
 msg("Joining...");
 try{
+await saveCurrentAccount();
 const {data,error}=await db.auth.signInAnonymously({options:{data:{username,age,gender,age_group}}});
 if(error)throw error;
 const {error:profileError}=await db.from("profiles").insert({
@@ -429,6 +439,8 @@ presenceTimer=setInterval(()=>updatePresence(true),30000);
 await renderFriends();
 if(friendsTimer)clearInterval(friendsTimer);
 friendsTimer=setInterval(renderFriends,15000);
+await saveCurrentAccount();
+renderSavedAccounts();
 }
 
 async function findChat(){
@@ -871,6 +883,9 @@ messageTimer=setInterval(loadMessages,2500);
 }
 
 async function logout(){
+const activeSessionResult=await db.auth.getSession();
+const activeId=activeSessionResult.data.session?.user?.id;
+if(activeId) removeSavedAccount(activeId);
 stopTimers();
 if(friendsTimer){clearInterval(friendsTimer);friendsTimer=null;}
 if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null;}
@@ -879,7 +894,7 @@ if(searching){await db.rpc("leave_random_queue");}
 if(activeChatId){await db.rpc("close_random_chat",{p_chat_id:activeChatId});}
 if(activeGroupId){await db.rpc("leave_random_group",{p_room_id:activeGroupId});}
 if(groupSearching){await db.rpc("leave_random_group_queue");}
-await db.auth.signOut();
+await db.auth.signOut({scope:"local"});
 
 currentUser=null;
 activeChatId=null;
@@ -901,6 +916,103 @@ document.getElementById("age").value="";
 msg("You have left. Guest accounts cannot be recovered after logout.");
 chatMsg("");
 }
+
+
+const ACCOUNT_STORAGE_KEY="communate_it_saved_accounts_v1";
+let addingAnotherAccount=false;
+
+function readSavedAccounts(){
+try{return JSON.parse(localStorage.getItem(ACCOUNT_STORAGE_KEY)||"[]");}
+catch{return [];}
+}
+function writeSavedAccounts(accounts){
+try{localStorage.setItem(ACCOUNT_STORAGE_KEY,JSON.stringify(accounts));}
+catch(error){console.warn("Could not save accounts on this device.",error);}
+}
+function storeSessionForAccount(session,username){
+if(!session?.user?.id||!session.access_token||!session.refresh_token)return;
+const accounts=readSavedAccounts();
+const existing=accounts.findIndex(item=>item.user_id===session.user.id);
+const previous=existing>=0?accounts[existing]:{};
+const meta=session.user.user_metadata||{};
+const record={user_id:session.user.id,username:username||previous.username||meta.username||"Guest account",access_token:session.access_token,refresh_token:session.refresh_token,updated_at:Date.now()};
+if(existing>=0)accounts[existing]=record;else accounts.push(record);
+writeSavedAccounts(accounts);
+}
+async function saveCurrentAccount(){
+const {data}=await db.auth.getSession();
+if(!data.session)return;
+let username=data.session.user.user_metadata?.username||"Guest account";
+try{
+const {data:profile}=await db.from("profiles").select("username").eq("id",data.session.user.id).maybeSingle();
+if(profile?.username)username=profile.username;
+}catch{}
+storeSessionForAccount(data.session,username);
+}
+function removeSavedAccount(userId){
+writeSavedAccounts(readSavedAccounts().filter(item=>item.user_id!==userId));
+}
+function renderSavedAccounts(){
+const panel=document.getElementById("savedAccountsPanel");
+const list=document.getElementById("savedAccountsList");
+if(!panel||!list)return;
+const accounts=readSavedAccounts();
+list.replaceChildren();
+if(!accounts.length){
+const empty=document.createElement("p");empty.textContent="No saved accounts yet.";empty.style.color="#aebed4";list.appendChild(empty);
+}else{
+accounts.forEach(account=>{
+const button=document.createElement("button");
+button.type="button";
+button.textContent="Switch to "+(account.username||"Guest account");
+button.style.cssText="width:100%;margin:5px 0;padding:10px 12px;text-align:left;background:#1d3047;color:#eaf0fb;border:1px solid #3a506b;box-shadow:none";
+button.onclick=()=>switchToSavedAccount(account.user_id);
+list.appendChild(button);
+});
+}
+}
+function toggleAccountList(){
+const panel=document.getElementById("savedAccountsPanel");
+panel.classList.toggle("hidden");
+renderSavedAccounts();
+}
+async function addAnotherAccount(){
+if(!currentUser)return;
+await saveCurrentAccount();
+addingAnotherAccount=true;
+document.getElementById("dashboard").classList.add("hidden");
+document.getElementById("authBox").classList.remove("hidden");
+document.getElementById("username").value="";
+document.getElementById("age").value="";
+document.getElementById("gender").value="";
+document.getElementById("message").textContent="Create another account. Your current account is saved on this device.";
+const heading=document.querySelector("#authBox h2");
+if(heading)heading.textContent="Add Another Account";
+}
+async function switchToSavedAccount(userId){
+await saveCurrentAccount();
+const account=readSavedAccounts().find(item=>item.user_id===userId);
+if(!account)return;
+const {data,error}=await db.auth.setSession({access_token:account.access_token,refresh_token:account.refresh_token});
+if(error){
+removeSavedAccount(userId);
+renderSavedAccounts();
+msg("This saved session has expired. Please create or sign in to another account.");
+return;
+}
+if(data.session){
+storeSessionForAccount(data.session,account.username);
+addingAnotherAccount=false;
+document.getElementById("savedAccountsPanel").classList.add("hidden");
+await showDashboard(data.session.user);
+}
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+if(session&&(event==="SIGNED_IN"||event==="TOKEN_REFRESHED"||event==="USER_UPDATED"||event==="INITIAL_SESSION")){
+storeSessionForAccount(session);
+}
+});
 
 async function start(){
 const {data,error}=await db.auth.getSession();
