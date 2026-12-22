@@ -278,6 +278,15 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 .call-actions .decline{background:#a83e55!important;color:white!important}
 .call-actions .secondary{background:#30445e!important;color:white!important}
 @media(max-width:600px){.chat-tools{gap:4px}.chat-tool{width:37px!important;min-width:37px!important;height:42px!important;padding:5px!important;font-size:17px!important}.chat-compose{gap:5px!important}}
+.msg{position:relative;padding-right:38px}
+.msg-menu-wrap{position:absolute;top:5px;right:5px;z-index:8}
+.msg-menu-toggle{width:26px!important;height:28px!important;min-width:26px!important;margin:0!important;padding:0!important;border:0!important;border-radius:8px!important;background:#ffffff16!important;color:inherit!important;font-size:19px!important;line-height:1!important;box-shadow:none!important;cursor:pointer}
+.msg-menu{position:absolute;top:30px;right:0;min-width:150px;padding:5px;background:#172338;border:1px solid #ffffff25;border-radius:10px;box-shadow:0 8px 24px #0006;display:flex;flex-direction:column;gap:3px}
+.msg-menu.hidden{display:none!important}
+.msg-menu button{width:100%!important;margin:0!important;padding:8px 10px!important;text-align:left!important;border:0!important;border-radius:7px!important;background:transparent!important;color:#f4f7fb!important;font-size:12px!important;box-shadow:none!important;white-space:nowrap}
+.msg-menu button:hover{background:#ffffff16!important}
+.msg-menu button.danger{color:#ff9aaa!important}
+.msg-reply-btn,.msg-delete-btn{display:none!important}
 </style>
 </head>
 <body>
@@ -1061,8 +1070,7 @@ const path=parsed.text.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.appendChild(document.createTextNode(parsed.text));
 line.append(who,body);
-const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩";replyBtn.title="Reply";replyBtn.setAttribute("aria-label","Reply");replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member")));line.appendChild(replyBtn);
-if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete for everyone";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,true));line.appendChild(delBtn);}
+appendMessageMenu(line,item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member"),true);
 groupBox.appendChild(line);
 }
 groupBox.scrollTop=groupBox.scrollHeight;
@@ -1122,8 +1130,7 @@ const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.appendChild(document.createTextNode(parsed.text));
 line.appendChild(body);
-const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩";replyBtn.title="Reply";replyBtn.setAttribute("aria-label","Reply");replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner")));line.appendChild(replyBtn);
-if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete for everyone";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,false));line.appendChild(delBtn);}
+appendMessageMenu(line,item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner"),false);
 if(item.sender_id===currentUser.id){
 const receipt=document.createElement("small");
 receipt.style.cssText="display:block;text-align:right;font-size:10px;opacity:.8;margin-top:5px";
@@ -1138,6 +1145,23 @@ box.scrollTop=box.scrollHeight;
 finally{loadingMessages=false}
 }
 
+function appendMessageMenu(line,item,author,isGroup){
+const wrap=document.createElement("div");wrap.className="msg-menu-wrap";
+const toggle=document.createElement("button");toggle.type="button";toggle.className="msg-menu-toggle";toggle.textContent="⋮";toggle.title="Message options";toggle.setAttribute("aria-label","Message options");
+const menu=document.createElement("div");menu.className="msg-menu hidden";
+const reply=document.createElement("button");reply.type="button";reply.textContent="↩ Reply";
+reply.addEventListener("click",()=>{menu.classList.add("hidden");setReplyTarget(item,author);});
+menu.appendChild(reply);
+if(item.sender_id===currentUser.id){
+const del=document.createElement("button");del.type="button";del.className="danger";del.textContent="Delete for everyone";
+del.addEventListener("click",()=>{menu.classList.add("hidden");deleteChatMessage(item.id,isGroup);});
+menu.appendChild(del);
+}
+toggle.addEventListener("click",(event)=>{event.stopPropagation();menu.classList.toggle("hidden");});
+menu.addEventListener("click",event=>event.stopPropagation());
+wrap.append(toggle,menu);line.appendChild(wrap);
+}
+document.addEventListener("click",()=>document.querySelectorAll(".msg-menu").forEach(menu=>menu.classList.add("hidden")));
 async function deleteChatMessage(messageId,isGroup){
 if(!currentUser||!messageId)return;
 if(!window.confirm("Delete this message for everyone? This cannot be undone."))return;
