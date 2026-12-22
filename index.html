@@ -51,26 +51,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <p>Meet people. Make connections.</p>
 
 <div class="box" id="authBox">
-<h2>Create Account / Login</h2>
-<input id="username" placeholder="Username">
-<input id="country" placeholder="Country">
-<input id="email" type="email" placeholder="Email">
-<input id="password" type="password" placeholder="Password">
-
-<select id="age_group">
-<option value="">Select Age Group</option>
-<option value="teen">Teen (13–17)</option>
-<option value="adult">Adult (18+)</option>
-</select>
-
+<h2>Join Communate it</h2>
+<p>Enter a username, your age and gender to continue.</p>
+<input id="username" placeholder="Choose a username (3–20 characters)" maxlength="20" autocomplete="nickname">
+<input id="age" type="number" min="13" max="100" placeholder="Your age">
 <select id="gender">
 <option value="">Select Gender</option>
 <option value="male">Male</option>
 <option value="female">Female</option>
 </select>
-
-<button id="signupBtn" onclick="signup()">Create Account</button>
-<button id="loginBtn" onclick="login()">Login</button>
+<button id="enterBtn" onclick="enterAsGuest()">Enter Chat</button>
 <p id="message"></p>
 </div>
 
@@ -143,48 +133,31 @@ if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null}
 if(groupMatchTimer){clearInterval(groupMatchTimer);groupMatchTimer=null}
 }
 
-async function signup(){
+async function enterAsGuest(){
 const username=document.getElementById("username").value.trim();
-const country=document.getElementById("country").value.trim();
-const email=document.getElementById("email").value.trim();
-const password=document.getElementById("password").value;
-const age_group=document.getElementById("age_group").value;
+const age=Number(document.getElementById("age").value);
 const gender=document.getElementById("gender").value;
-
-if(!username||!country||!email||!password||!age_group||!gender){
-msg("Please fill in all fields.");return;
-}
-if(password.length<6){msg("Password must be at least 6 characters.");return}
-
-document.getElementById("signupBtn").disabled=true;
-msg("Creating account...");
-
+if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){msg("Username must be 3–20 characters: letters, numbers or underscore.");return;}
+if(!Number.isInteger(age)||age<13||age>100){msg("You must enter an age from 13 to 100.");return;}
+if(!gender){msg("Please select your gender.");return;}
+const age_group=age<18?"teen":"adult";
+const btn=document.getElementById("enterBtn");
+btn.disabled=true;
+msg("Joining...");
 try{
-const {data,error}=await db.auth.signUp({
-email,password,
-options:{data:{username,country,age_group,gender}}
+const {data,error}=await db.auth.signInAnonymously({options:{data:{username,age,gender,age_group}}});
+if(error)throw error;
+const {error:profileError}=await db.from("profiles").insert({
+id:data.user.id,username,country:"Not set",age,gender,age_group
 });
-if(error)throw error;
-if(!data.session){msg("Account created. Confirm your email, then login.");return}
-await showDashboard(data.user);
-}catch(error){msg(error.message)}
-finally{document.getElementById("signupBtn").disabled=false}
+if(profileError){
+await db.auth.signOut();
+if(profileError.code==="23505")throw new Error("That username is already taken. Choose another one.");
+throw profileError;
 }
-
-async function login(){
-const email=document.getElementById("email").value.trim();
-const password=document.getElementById("password").value;
-if(!email||!password){msg("Enter email and password.");return}
-
-document.getElementById("loginBtn").disabled=true;
-msg("Logging in...");
-
-try{
-const {data,error}=await db.auth.signInWithPassword({email,password});
-if(error)throw error;
 await showDashboard(data.user);
-}catch(error){msg(error.message)}
-finally{document.getElementById("loginBtn").disabled=false}
+}catch(error){msg(error.message||"Could not join. Please try again.");}
+finally{btn.disabled=false;}
 }
 
 async function showDashboard(user){
@@ -202,17 +175,17 @@ document.getElementById("authBox").classList.add("hidden");
 document.getElementById("dashboard").classList.remove("hidden");
 document.getElementById("chatBox").classList.add("hidden");
 document.getElementById("findBtn").disabled=false;
-document.getElementById("welcome").textContent="Logged in as "+user.email;
+document.getElementById("welcome").textContent="Welcome!";
 chatMsg("");
 
 const meta=user.user_metadata||{};
 let {data,error}=await db.from("profiles")
-.select("username,country,gender,age_group")
+.select("username,country,age,gender,age_group")
 .eq("id",user.id).maybeSingle();
 if(error){document.getElementById("profileInfo").textContent="Profile error: "+error.message;return;}
 if(!data){
-const profile={id:user.id,username:meta.username||user.email.split("@")[0],country:meta.country||"Not set",age:null,gender:meta.gender||null,age_group:meta.age_group||null};
-const inserted=await db.from("profiles").insert(profile).select("username,country,gender,age_group").single();
+const profile={id:user.id,username:meta.username||user.email.split("@")[0],country:meta.country||"Not set",age:meta.age||null,gender:meta.gender||null,age_group:meta.age_group||null};
+const inserted=await db.from("profiles").insert(profile).select("username,country,age,gender,age_group").single();
 if(inserted.error){document.getElementById("profileInfo").textContent="Profile error: "+inserted.error.message;return;}
 data=inserted.data;
 }
@@ -223,8 +196,9 @@ return;
 }
 
 document.getElementById("profileInfo").textContent=
-"Username: "+data.username+" | Country: "+data.country+
+"Username: "+data.username+" | Age: "+(data.age||"Not set")+
 " | Gender: "+data.gender+" | Group: "+data.age_group;
+document.getElementById("welcome").textContent="Welcome, "+data.username+"!";
 await updatePresence(true);
 presenceTimer=setInterval(()=>updatePresence(true),30000);
 await renderFriends();
@@ -649,8 +623,9 @@ document.getElementById("findGroupBtn").disabled=false;
 document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("cancelGroupBtn").classList.add("hidden");
 document.getElementById("messages").replaceChildren();
-document.getElementById("password").value="";
-msg("Logged out successfully.");
+document.getElementById("username").value="";
+document.getElementById("age").value="";
+msg("You have left. Guest accounts cannot be recovered after logout.");
 chatMsg("");
 }
 
