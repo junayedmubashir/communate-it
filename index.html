@@ -79,6 +79,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <p id="welcome"></p>
 <p id="profileInfo"></p>
 <button id="findBtn" onclick="findChat()">Find Random Chat</button>
+<button id="cancelSearchBtn" class="hidden" onclick="cancelSearch()" style="background:#293950;color:white">Cancel Search</button>
 <p id="chatMessage"></p>
 
 <div id="chatBox" class="hidden">
@@ -181,18 +182,16 @@ document.getElementById("welcome").textContent="Logged in as "+user.email;
 chatMsg("");
 
 const meta=user.user_metadata||{};
-const profile={
-id:user.id,
-username:meta.username||user.email.split("@")[0],
-country:meta.country||"Not set",
-age:null,
-gender:meta.gender||null,
-age_group:meta.age_group||null
-};
-
-const {data,error}=await db.from("profiles")
-.upsert(profile,{onConflict:"id"})
-.select("username,country,gender,age_group").single();
+let {data,error}=await db.from("profiles")
+.select("username,country,gender,age_group")
+.eq("id",user.id).maybeSingle();
+if(error){document.getElementById("profileInfo").textContent="Profile error: "+error.message;return;}
+if(!data){
+const profile={id:user.id,username:meta.username||user.email.split("@")[0],country:meta.country||"Not set",age:null,gender:meta.gender||null,age_group:meta.age_group||null};
+const inserted=await db.from("profiles").insert(profile).select("username,country,gender,age_group").single();
+if(inserted.error){document.getElementById("profileInfo").textContent="Profile error: "+inserted.error.message;return;}
+data=inserted.data;
+}
 
 if(error){
 document.getElementById("profileInfo").textContent="Profile error: "+error.message;
@@ -212,6 +211,7 @@ searchStartedAt=new Date().toISOString();
 const btn=document.getElementById("findBtn");
 btn.disabled=true;
 chatMsg("Searching for a partner...");
+document.getElementById("cancelSearchBtn").classList.remove("hidden");
 
 try{
 const {data,error}=await db.rpc("find_random_chat");
@@ -228,7 +228,18 @@ matchTimer=setInterval(checkForMatch,2000);
 chatMsg("Matching error: "+error.message);
 searching=false;
 btn.disabled=false;
+document.getElementById("cancelSearchBtn").classList.add("hidden");
 }
+}
+
+async function cancelSearch(){
+if(!searching)return;
+searching=false;
+if(matchTimer){clearInterval(matchTimer);matchTimer=null;}
+document.getElementById("cancelSearchBtn").classList.add("hidden");
+document.getElementById("findBtn").disabled=false;
+const {error}=await db.rpc("leave_random_queue");
+chatMsg(error?"Could not cancel search: "+error.message:"Search cancelled.");
 }
 
 async function checkForMatch(){
@@ -257,6 +268,7 @@ searching=false;
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 
 document.getElementById("findBtn").disabled=true;
+document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("chatBox").classList.remove("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
@@ -288,9 +300,7 @@ document.getElementById("messageInput").value="";
 document.getElementById("findBtn").disabled=false;
 chatMsg("You left the chat. Tap Find Random Chat to meet someone new.");
 
-const {error}=await db.from("chats")
-.update({status:"closed"}).eq("id",leavingChatId);
-
+const {error}=await db.rpc("close_random_chat",{p_chat_id:leavingChatId});
 if(error)chatMsg("You left the room. Room status update: "+error.message);
 }
 
@@ -306,9 +316,12 @@ if(roomError)throw roomError;
 
 if(room.status!=="matched"){
 stopTimers();
-document.getElementById("partnerStatus").textContent="Partner disconnected";
-document.getElementById("chatRoomNote").textContent="Your partner left this chat.";
-document.getElementById("sendBtn").disabled=true;
+activeChatId=null;
+document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("messages").replaceChildren();
+document.getElementById("messageInput").value="";
+document.getElementById("findBtn").disabled=false;
+chatMsg("Your partner left. Tap Find Random Chat to meet someone new.");
 return;
 }
 
@@ -362,6 +375,8 @@ if(activeChatId===roomId)document.getElementById("sendBtn").disabled=false;
 
 async function logout(){
 stopTimers();
+if(searching){await db.rpc("leave_random_queue");}
+if(activeChatId){await db.rpc("close_random_chat",{p_chat_id:activeChatId});}
 await db.auth.signOut();
 
 currentUser=null;
@@ -373,6 +388,7 @@ document.getElementById("dashboard").classList.add("hidden");
 document.getElementById("authBox").classList.remove("hidden");
 document.getElementById("chatBox").classList.add("hidden");
 document.getElementById("findBtn").disabled=false;
+document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("password").value="";
 msg("Logged out successfully.");
