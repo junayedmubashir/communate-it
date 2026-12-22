@@ -207,6 +207,51 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 .creator-footer .creator-sign span{color:#62e8c5}
 @media(max-width:600px){.creator-footer{margin-top:22px;padding:19px 16px;border-radius:17px}}
 
+
+/* Always-visible message composer: keep it pinned to the bottom of chat */
+#chatBox .chat-compose{
+  display:flex!important;
+  flex:0 0 auto!important;
+  position:relative!important;
+  z-index:60!important;
+  width:100%!important;
+  min-height:76px!important;
+  box-sizing:border-box!important;
+  visibility:visible!important;
+  opacity:1!important;
+  background:#172943!important;
+  border-top:2px solid #62e8c5!important;
+  padding:12px max(14px,calc((100% - 900px)/2))!important;
+}
+#chatBox #messageInput{
+  display:block!important;
+  flex:1 1 auto!important;
+  width:0!important;
+  min-width:0!important;
+  min-height:50px!important;
+  color:#fff!important;
+  background:#0b1729!important;
+  border:2px solid #62e8c5!important;
+  font-size:16px!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+#chatBox #messageInput::placeholder{color:#b8c9dc!important;opacity:1!important}
+#chatBox #sendBtn{
+  display:block!important;
+  flex:0 0 auto!important;
+  min-width:88px!important;
+  min-height:50px!important;
+  visibility:visible!important;
+  opacity:1!important;
+  background:#62e8c5!important;
+  color:#071821!important;
+}
+@media(max-width:600px){
+  #chatBox .chat-compose{min-height:70px!important;padding:9px 9px calc(10px + env(safe-area-inset-bottom))!important;gap:8px!important}
+  #chatBox #messageInput{font-size:16px!important;min-height:48px!important}
+  #chatBox #sendBtn{min-width:70px!important;min-height:48px!important}
+}
 </style>
 </head>
 <body>
