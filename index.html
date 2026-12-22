@@ -344,6 +344,14 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <h2>Welcome to Communate it!</h2>
 <p id="welcome"></p>
 <p id="profileInfo"></p>
+<button type="button" id="myProfileBtn" onclick="toggleMyProfile()" style="width:auto;margin:8px 0 14px;padding:10px 16px;background:#263650;color:#eaf0fb;border:1px solid #43536e;border-radius:20px;box-shadow:none">👤 My Profile</button>
+<div id="myProfilePanel" class="hidden" style="margin:0 0 16px;padding:16px;background:#101d31;border:1px solid #344761;border-radius:14px;text-align:left">
+  <h3 style="margin:0 0 12px;color:#62e8c5">My Profile</h3>
+  <p style="margin:7px 0;color:#cbd8e9">Username: <strong id="myProfileUsername">—</strong></p>
+  <p style="margin:7px 0;color:#cbd8e9">Public Code: <strong id="myProfileCode" style="color:#9af3dc;letter-spacing:.6px">Loading...</strong></p>
+  <p style="margin:7px 0 12px;color:#91a5c0;font-size:12px">Share your Public Code when someone needs to identify your account. It is not your password.</p>
+  <button type="button" onclick="copyMyPublicCode()" style="width:auto;margin:0;padding:9px 14px">Copy Public Code</button>
+</div>
 <button id="logoutBtn" onclick="logout()" style="width:auto;display:block;margin:0 0 14px auto;padding:9px 16px;background:#263650;color:#eaf0fb;border:1px solid #43536e;border-radius:20px;box-shadow:none">Log Out</button>
 <div id="accountControls" style="display:flex;gap:9px;flex-wrap:wrap;margin:0 0 14px">
 <button type="button" onclick="addAnotherAccount()" style="flex:1;min-width:150px;margin:0;background:linear-gradient(110deg,#9584ff,#7869df);color:#fff">＋ Add Another Account</button>
@@ -790,6 +798,17 @@ await showDashboard(data.user);
 finally{btn.disabled=false;}
 }
 
+function toggleMyProfile(){
+const panel=document.getElementById("myProfilePanel");
+if(panel)panel.classList.toggle("hidden");
+}
+async function copyMyPublicCode(){
+const code=document.getElementById("myProfileCode")?.textContent||"";
+if(!code||code==="Loading..."||code==="Unavailable"||code==="Not generated"){chatMsg("Public Code is not available yet.");return;}
+try{await navigator.clipboard.writeText(code);chatMsg("Public Code copied.");}
+catch(error){chatMsg("Could not copy. Please select and copy the code.");}
+}
+
 async function showDashboard(user){
 currentUser=user;
 if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null;}
@@ -823,6 +842,9 @@ data=refreshed.data;
 document.getElementById("profileInfo").textContent=
 "Username: "+data.username+" | Age: "+(data.age||"Not set")+
 " | Gender: "+data.gender+" | Group: "+data.age_group;
+document.getElementById("myProfileUsername").textContent=data.username||"Anonymous";
+const {data:codeRow,error:codeError}=await db.from("profiles").select("public_code").eq("id",user.id).maybeSingle();
+document.getElementById("myProfileCode").textContent=codeError?"Unavailable":(codeRow?.public_code||"Not generated");
 document.getElementById("welcome").textContent="Welcome, "+data.username+"!";
 await updatePresence(true);
 presenceTimer=setInterval(()=>updatePresence(true),30000);
