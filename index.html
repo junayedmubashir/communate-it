@@ -87,7 +87,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="chat-brand">
 <div class="chat-avatar">C</div>
 <div>
-<div class="chat-partner" id="chatPartnerName">Communate partner</div>
+<div class="chat-partner" id="chatPartnerName">Anonymous</div>
 <div class="chat-status" id="partnerStatus">Connected · Random chat</div>
 </div>
 </div>
@@ -276,7 +276,7 @@ document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("chatBox").classList.remove("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
-document.getElementById("chatPartnerName").textContent="Finding partner...";
+document.getElementById("chatPartnerName").textContent="Anonymous";
 document.getElementById("partnerStatus").textContent="Connected · Random chat";
 document.getElementById("chatRoomNote").textContent="You are connected. Say hello!";
 document.getElementById("sendBtn").disabled=false;
@@ -302,18 +302,17 @@ const {data:room,error:roomError}=await db.from("chats")
 if(roomError)throw roomError;
 const partnerId=room.user1===currentUser.id?room.user2:room.user1;
 const {data:partner,error}=await db.from("profiles")
-.select("username,is_online,last_seen").eq("id",partnerId).maybeSingle();
+.select("is_online,last_seen").eq("id",partnerId).maybeSingle();
 if(error)throw error;
 if(activeChatId===chatId){
-document.getElementById("chatPartnerName").textContent=
-partner&&partner.username?partner.username:"Communate partner";
+document.getElementById("chatPartnerName").textContent="Anonymous";
 const recent=partner&&partner.last_seen&&(Date.now()-new Date(partner.last_seen).getTime()<90000);
 document.getElementById("partnerStatus").textContent=
 partner&&partner.is_online&&recent?"🟢 Online":partner&&partner.last_seen?"Last seen "+new Date(partner.last_seen).toLocaleString():"Offline";
 }
 }catch(error){
 if(activeChatId===chatId){
-document.getElementById("chatPartnerName").textContent="Communate partner";
+document.getElementById("chatPartnerName").textContent="Anonymous";
 }
 }
 }
