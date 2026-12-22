@@ -426,6 +426,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
   </div>
   <div class="call-actions hidden" id="activeCallActions">
    <button type="button" class="secondary" onclick="toggleCallMute()">Mute</button>
+   <button type="button" class="secondary" id="switchCallModeBtn" onclick="switchCallMode(!callModeVideo)">Switch to video</button>
    <button type="button" class="secondary" onclick="toggleCallCamera()">Camera</button>
    <button type="button" class="decline" onclick="endChatCall()">End Call</button>
   </div>
@@ -592,6 +593,42 @@ if(!callLocalStream)return;callMuted=!callMuted;callLocalStream.getAudioTracks()
 const btn=document.querySelector("#activeCallActions button");if(btn)btn.textContent=callMuted?"Unmute":"Mute";
 }
 function toggleCallCamera(){if(!callLocalStream)return;callCameraOff=!callCameraOff;callLocalStream.getVideoTracks().forEach(t=>t.enabled=!callCameraOff);}
+async function renegotiateCallPeer(peerId,pc){
+try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal("offer",peerId,{description:pc.localDescription.toJSON()});}
+catch(error){console.warn("Call mode change failed:",error);document.getElementById("callStatus").textContent="Could not update call mode. Please try again.";}
+}
+async function switchCallMode(video){
+if(!callLocalStream||!callPeers.size)return;
+if(video===callModeVideo)return;
+const status=document.getElementById("callStatus");
+try{
+if(video){
+const cameraStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+const track=cameraStream.getVideoTracks()[0];
+if(!track)throw new Error("No camera video track was provided.");
+callLocalStream.addTrack(track);
+for(const [peerId,pc] of callPeers){pc.addTrack(track,callLocalStream);await renegotiateCallPeer(peerId,pc);}
+document.getElementById("localCallVideo").srcObject=callLocalStream;
+document.getElementById("localCallVideo").classList.remove("hidden");
+callModeVideo=true;callCameraOff=false;
+status.textContent="Video enabled. Connecting...";
+}else{
+const tracks=callLocalStream.getVideoTracks();
+for(const [peerId,pc] of callPeers){
+for(const sender of pc.getSenders()){if(sender.track&&sender.track.kind==="video")pc.removeTrack(sender);}
+await renegotiateCallPeer(peerId,pc);
+}
+tracks.forEach(track=>{track.stop();callLocalStream.removeTrack(track);});
+document.getElementById("localCallVideo").srcObject=callLocalStream;
+document.getElementById("localCallVideo").classList.add("hidden");
+callModeVideo=false;callCameraOff=false;
+status.textContent="Switched to audio call.";
+}
+document.getElementById("switchCallModeBtn").textContent=callModeVideo?"Switch to audio":"Switch to video";
+}catch(error){
+status.textContent="Camera could not be started: "+(error.message||"Check browser permission.");
+}
+}
 async function endChatCall(send=true){
 if(send&&callChannel)await sendCallSignal("end",null,{all:true});
 callPeers.forEach(pc=>pc.close());callPeers.clear();callPendingIce.clear();
