@@ -391,7 +391,9 @@ if(groupError)throw groupError;
 if(group.status!=="active"){
 stopTimers();activeGroupId=null;
 document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("findBtn").disabled=false;
 document.getElementById("findGroupBtn").disabled=false;
+document.getElementById("messageInput").value="";
 chatMsg("This group has ended. Find another group.");
 return;
 }
