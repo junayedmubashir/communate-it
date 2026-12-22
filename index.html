@@ -406,7 +406,7 @@ const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,currentPartnerId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
-let typingChannel=null,typingHideTimer=null,lastTypingSentAt=0;
+let typingChannel=null,typingPeerTimer=null,typingSendTimer=null,lastTypingSentAt=0;
 let searchStartedAt=null,searching=false,checkingMatch=false;
 let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
 
@@ -414,7 +414,8 @@ function msg(text){document.getElementById("message").textContent=text}
 function chatMsg(text){document.getElementById("chatMessage").textContent=text}
 
 function stopTypingChannel(){
-if(typingHideTimer){clearTimeout(typingHideTimer);typingHideTimer=null;}
+if(typingPeerTimer){clearTimeout(typingPeerTimer);typingPeerTimer=null;}
+if(typingSendTimer){clearTimeout(typingSendTimer);typingSendTimer=null;}
 if(typingChannel){typingChannel.unsubscribe();typingChannel=null;}
 const indicator=document.getElementById("typingIndicator");
 if(indicator)indicator.classList.add("hidden");
@@ -430,11 +431,11 @@ if(!indicator)return;
 if(payload.typing){
 indicator.textContent=isGroup?"Someone is typing...":"Typing...";
 indicator.classList.remove("hidden");
-if(typingHideTimer)clearTimeout(typingHideTimer);
-typingHideTimer=setTimeout(()=>indicator.classList.add("hidden"),2200);
+if(typingPeerTimer)clearTimeout(typingPeerTimer);
+typingPeerTimer=setTimeout(()=>indicator.classList.add("hidden"),2200);
 }else{
 indicator.classList.add("hidden");
-if(typingHideTimer){clearTimeout(typingHideTimer);typingHideTimer=null;}
+if(typingPeerTimer){clearTimeout(typingPeerTimer);typingPeerTimer=null;}
 }
 });
 typingChannel.subscribe();
@@ -446,12 +447,13 @@ if(now-lastTypingSentAt>800){
 lastTypingSentAt=now;
 typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:currentUser.id,typing:true}});
 }
-if(typingHideTimer)clearTimeout(typingHideTimer);
-typingHideTimer=setTimeout(()=>{
+if(typingSendTimer)clearTimeout(typingSendTimer);
+typingSendTimer=setTimeout(()=>{
 if(typingChannel&&currentUser)typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:currentUser.id,typing:false}});
 },1500);
 }
 function stopTimers(){
+stopTypingChannel();
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 if(messageTimer){clearInterval(messageTimer);messageTimer=null}
 if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null}
