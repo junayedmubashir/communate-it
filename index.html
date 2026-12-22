@@ -1004,13 +1004,13 @@ const {error:seenError}=await db.from("messages")
 .in("id",incomingIds)
 .is("seen_at",null);
 if(seenError)console.warn("Read receipt update failed:",seenError.message);
-else for(const item of (data||[])){if(incomingIds.includes(item.id))item.seen_at=seenAt;});
+else (data||[]).forEach(item=>{if(incomingIds.includes(item.id))item.seen_at=seenAt;});
 }
 
 const box=document.getElementById("messages");
 box.replaceChildren();
 
-(data||[]).forEach(item=>{
+for(const item of (data||[])){
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const body=document.createElement("div");
