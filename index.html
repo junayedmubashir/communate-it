@@ -449,7 +449,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <button type="button" class="chat-tool" title="Audio call" aria-label="Audio call" onclick="startChatCall(false)">📞</button>
 <button type="button" class="chat-tool" title="Video call" aria-label="Video call" onclick="startChatCall(true)">📹</button>
 </div>
-<textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)" oninput="notifyTyping()"></textarea>
+<textarea id="messageInput" rows="1" maxlength="2000" placeholder="Write a message..." onkeydown="handleMessageKey(event)" oninput="notifyTyping()"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
 </div>
@@ -1360,7 +1360,12 @@ async function sendMessage(){
 const input=document.getElementById("messageInput");
 let content=input.value.trim();
 if(!content||(!activeChatId&&!activeGroupId)||!currentUser||sendingMessage)return;
-if(replyTarget)content="[[REPLY:"+encodeURIComponent(JSON.stringify(replyTarget))+"]]"+content;
+if(replyTarget){
+const prefix="[[REPLY:"+encodeURIComponent(JSON.stringify(replyTarget))+"]]";
+if(prefix.length+content.length>2000){chatMsg("This reply is too long. Please shorten the message.");return;}
+content=prefix+content;
+}
+if(content.length>2000){chatMsg("Messages can be up to 2,000 characters.");return;}
 
 const roomId=activeChatId;
 const groupId=activeGroupId;
