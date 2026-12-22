@@ -64,6 +64,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #messages{flex:1;min-height:0;height:auto;overflow-y:auto;text-align:left;background:radial-gradient(ellipse at top,#1a2940 0%,#101827 65%);padding:22px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:10px}
 .msg{width:fit-content;max-width:min(72%,560px);background:#293950;color:#f4f7fb;padding:12px 16px;margin:0;border-radius:18px 18px 18px 5px;overflow-wrap:anywhere;line-height:1.45;box-shadow:0 3px 12px #0002}
 .msg.mine{align-self:flex-end;background:linear-gradient(135deg,#168b78,#116a68);color:white;border-radius:18px 18px 5px 18px}
+.msg-delete-btn{display:inline-flex;align-items:center;margin:5px 0 0 8px;padding:4px 9px;border:1px solid rgba(255,100,120,.35);border-radius:8px;background:rgba(180,45,65,.14);color:#ff9aaa;font-size:11px;cursor:pointer}
 .msg-reply-btn{display:block;margin-top:7px;padding:3px 8px;width:auto;border:1px solid #ffffff35;border-radius:12px;background:#ffffff12;color:inherit;font-size:11px;box-shadow:none}
 .msg-quote{padding:7px 9px;margin-bottom:7px;border-left:3px solid #62e8c5;background:#0002;border-radius:5px;font-size:12px;opacity:.9;overflow-wrap:anywhere}
 .reply-preview{display:none;flex:1 0 100%;width:100%;box-sizing:border-box;padding:8px 12px;border-left:3px solid #62e8c5;background:#21334b;border-radius:8px;color:#eaf4ff;font-size:12px}
@@ -1061,6 +1062,7 @@ if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="S
 }else body.appendChild(document.createTextNode(parsed.text));
 line.append(who,body);
 const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member")));line.appendChild(replyBtn);
+if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,true));line.appendChild(delBtn);}
 groupBox.appendChild(line);
 }
 groupBox.scrollTop=groupBox.scrollHeight;
@@ -1121,6 +1123,7 @@ if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="S
 }else body.appendChild(document.createTextNode(parsed.text));
 line.appendChild(body);
 const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner")));line.appendChild(replyBtn);
+if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,false));line.appendChild(delBtn);}
 if(item.sender_id===currentUser.id){
 const receipt=document.createElement("small");
 receipt.style.cssText="display:block;text-align:right;font-size:10px;opacity:.8;margin-top:5px";
@@ -1133,6 +1136,20 @@ box.appendChild(line);
 box.scrollTop=box.scrollHeight;
 }catch(error){chatMsg("Message loading error: "+error.message)}
 finally{loadingMessages=false}
+}
+
+async function deleteChatMessage(messageId,isGroup){
+if(!currentUser||!messageId)return;
+if(!window.confirm("Delete this message?"))return;
+const roomId=isGroup?activeGroupId:activeChatId;
+if(!roomId)return;
+chatMsg("Deleting message...");
+const result=isGroup
+?await db.from("group_messages").delete().eq("id",messageId).eq("room_id",roomId).eq("sender_id",currentUser.id)
+:await db.from("messages").delete().eq("id",messageId).eq("chat_id",roomId).eq("sender_id",currentUser.id);
+if(result.error){chatMsg("Could not delete message: "+result.error.message);return;}
+chatMsg("Message deleted.");
+await loadMessages();
 }
 
 function decodeMessageContent(content){
