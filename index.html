@@ -5,11 +5,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Communate it</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23172138'/%3E%3Cpath d='M14 18a8 8 0 0 1 8-8h20a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H30l-10 8v-8a8 8 0 0 1-6-8z' fill='none' stroke='%2355e6c1' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M22 27c4-7 9 7 14 0s10 7 14 0' fill='none' stroke='%238b7cf6' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b1020">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:20px;background:#0b1020;color:white;font-family:Arial,sans-serif;text-align:center}
 h1{color:#55e6c1}
+.site-brand{display:flex;align-items:center;justify-content:center;gap:13px;margin:8px auto 4px}
+.brand-mark{width:58px;height:58px;flex:none;filter:drop-shadow(0 5px 15px #55e6c133)}
+.site-brand h1{margin:0;font-size:clamp(27px,5vw,38px);letter-spacing:-1px}
+.brand-tagline{margin:8px 0 22px;color:#a7b7ce}
+#brandLoader{position:fixed;inset:0;z-index:1000;background:#0b1020;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s ease,visibility .35s ease}
+#brandLoader.done{opacity:0;visibility:hidden;pointer-events:none}
+.loader-mark{width:88px;height:88px;animation:brandSpin 2.4s linear infinite;filter:drop-shadow(0 0 18px #55e6c155)}
+.loader-caption{color:#dce9f5;font-weight:700;letter-spacing:2px;font-size:13px}
+@keyframes brandSpin{to{transform:rotate(360deg)}}
+@media(max-width:600px){body{padding:14px}.brand-mark{width:50px;height:50px}}
 .box{max-width:480px;margin:25px auto;padding:25px;background:#18213a;border-radius:15px}
 input,select,button,textarea{width:100%;padding:13px;margin:9px 0;border:0;border-radius:8px;font-size:15px}
 input,select,textarea{background:#0b1020;color:white}
@@ -46,9 +58,27 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
 <body>
+<div id="brandLoader" aria-label="Loading Communate it">
+<svg class="loader-mark" viewBox="0 0 100 100" role="img" aria-label="Communate it logo">
+<circle cx="50" cy="50" r="43" fill="none" stroke="#293950" stroke-width="5"/>
+<path d="M50 7a43 43 0 0 1 43 43" fill="none" stroke="#55e6c1" stroke-width="5" stroke-linecap="round"/>
+<path d="M23 31a10 10 0 0 1 10-10h34a10 10 0 0 1 10 10v23a10 10 0 0 1-10 10H48L35 75v-11a10 10 0 0 1-12-10z" fill="#172338" stroke="#55e6c1" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M34 43c5-8 11 8 17 0s12 8 17 0" fill="none" stroke="#8b7cf6" stroke-width="4" stroke-linecap="round"/>
+</svg>
+<div class="loader-caption">COMMUNATE IT</div>
+</div>
 
+<header>
+<div class="site-brand">
+<svg class="brand-mark" viewBox="0 0 100 100" role="img" aria-label="Communate it logo">
+<rect x="5" y="5" width="90" height="90" rx="27" fill="#172338" stroke="#293950" stroke-width="2"/>
+<path d="M19 34a10 10 0 0 1 10-10h39a10 10 0 0 1 10 10v25a10 10 0 0 1-10 10H49L35 81V69H29a10 10 0 0 1-10-10z" fill="none" stroke="#55e6c1" stroke-width="5" stroke-linejoin="round"/>
+<path d="M31 47c6-10 13 10 20 0s14 10 20 0" fill="none" stroke="#8b7cf6" stroke-width="5" stroke-linecap="round"/>
+</svg>
 <h1>Communate it</h1>
-<p>Meet people. Make connections.</p>
+</div>
+<p class="brand-tagline">Meet people. Make connections.</p>
+</header>
 
 <div class="box" id="authBox">
 <h2>Join Communate it</h2>
@@ -107,7 +137,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <!-- Logout temporarily hidden; guest entry remains enabled. -->
 </div>
 
-<script>function toggleChatFriends(){
+<script>
+window.addEventListener("load",()=>setTimeout(()=>document.getElementById("brandLoader")?.classList.add("done"),650));
+function toggleChatFriends(){
 const panel=document.getElementById("friendsPanel");
 if(!panel)return;
 panel.classList.toggle("hidden");
