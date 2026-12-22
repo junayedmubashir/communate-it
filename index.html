@@ -1185,12 +1185,14 @@ const who=document.createElement("small");
 who.style.cssText="display:block;font-size:10px;opacity:.7;margin-bottom:4px";
 who.textContent=item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member");
 const body=document.createElement("div");
-const parsed=decodeMessageContent(item.content);
+const clearContent=await decryptChatContent(item.content,groupId,item.sender_id);
+const parsed=decodeMessageContent(clearContent);
+decryptedMessageCache.set(item.id,clearContent);
 appendReplyQuote(body,parsed.reply);
 if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
 const path=parsed.text.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
-}else body.appendChild(document.createTextNode(parsed.text));
+}else body.appendChild(document.createTextNode(parsed.text==="[[LOCKED_MESSAGE]]"?"🔒 This message cannot be decrypted on this device.":parsed.text));
 line.append(who,body);
 appendMessageMenu(line,item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member"),true);
 groupBox.appendChild(line);
@@ -1244,13 +1246,15 @@ for(const item of (data||[])){
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const body=document.createElement("div");
-const parsed=decodeMessageContent(item.content);
+const clearContent=await decryptChatContent(item.content,roomId,item.sender_id);
+const parsed=decodeMessageContent(clearContent);
+decryptedMessageCache.set(item.id,clearContent);
 appendReplyQuote(body,parsed.reply);
 if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
 const path=parsed.text.slice(8,-2);
 const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
-}else body.appendChild(document.createTextNode(parsed.text));
+}else body.appendChild(document.createTextNode(parsed.text==="[[LOCKED_MESSAGE]]"?"🔒 This message cannot be decrypted on this device.":parsed.text));
 line.appendChild(body);
 appendMessageMenu(line,item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner"),false);
 if(item.sender_id===currentUser.id){
@@ -1327,6 +1331,139 @@ chatMsg("Message deleted.");
 await loadMessages();
 }
 
+
+/* End-to-end encryption: P-256 ECDH + HKDF + AES-256-GCM.
+   Private CryptoKeys are non-extractable and stored only in this browser's IndexedDB. */
+const E2EE_DB_NAME="communate-it-crypto-v1";
+const E2EE_STORE="identities";
+const decryptedMessageCache=new Map();
+let cryptoIdentityReady=false;
+let cryptoIdentityError="";
+const cryptoPublicKeyCache=new Map();
+
+function openCryptoDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(E2EE_DB_NAME,1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(E2EE_STORE))request.result.createObjectStore(E2EE_STORE,{keyPath:"userId"});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error("Could not open local encryption storage."));
+ });
+}
+async function cryptoStoreGet(userId){
+ const database=await openCryptoDB();
+ return new Promise((resolve,reject)=>{
+  const request=database.transaction(E2EE_STORE,"readonly").objectStore(E2EE_STORE).get(userId);
+  request.onsuccess=()=>{database.close();resolve(request.result||null);};
+  request.onerror=()=>{database.close();reject(request.error);};
+ });
+}
+async function cryptoStorePut(record){
+ const database=await openCryptoDB();
+ return new Promise((resolve,reject)=>{
+  const tx=database.transaction(E2EE_STORE,"readwrite");
+  tx.objectStore(E2EE_STORE).put(record);
+  tx.oncomplete=()=>{database.close();resolve();};
+  tx.onerror=()=>{database.close();reject(tx.error||new Error("Could not save the encryption key."));};
+ });
+}
+function bytesToB64(bytes){let binary="";const view=new Uint8Array(bytes);for(let i=0;i<view.length;i++)binary+=String.fromCharCode(view[i]);return btoa(binary);}
+function b64ToBytes(value){const binary=atob(value);const out=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);return out;}
+async function ensureCryptoIdentity(userId){
+ if(!crypto.subtle||!indexedDB)throw new Error("This browser does not support secure local encryption storage.");
+ const local=await cryptoStoreGet(userId);
+ const {data:remote,error}=await db.from("user_crypto_keys").select("user_id,public_key,key_version").eq("user_id",userId).maybeSingle();
+ if(error)throw new Error("Could not check your encryption identity: "+error.message);
+ if(local&&remote){
+  if(local.publicKey!==remote.public_key)throw new Error("Your local encryption key does not match the registered key. Messages are locked to protect your privacy.");
+  cryptoIdentityReady=true;cryptoIdentityError="";return local;
+ }
+ if(remote&&!local)throw new Error("This account's private encryption key is missing from this browser. Do not reset it: existing encrypted messages would become unreadable.");
+ if(local&&!remote){
+  const {error:registerError}=await db.from("user_crypto_keys").insert({user_id:userId,public_key:local.publicKey,key_version:1});
+  if(registerError)throw new Error("Could not register your encryption key: "+registerError.message);
+  cryptoIdentityReady=true;cryptoIdentityError="";return local;
+ }
+ const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
+ const publicKey=bytesToB64(await crypto.subtle.exportKey("spki",pair.publicKey));
+ const record={userId,privateKey:pair.privateKey,publicKey,createdAt:Date.now()};
+ await cryptoStorePut(record);
+ const {error:insertError}=await db.from("user_crypto_keys").insert({user_id:userId,public_key:publicKey,key_version:1});
+ if(insertError)throw new Error("Could not register your encryption key: "+insertError.message);
+ cryptoIdentityReady=true;cryptoIdentityError="";return record;
+}
+async function getRemoteCryptoKeys(userIds){
+ const ids=[...new Set(userIds.filter(Boolean))];
+ if(!ids.length)return {};
+ const missing=ids.filter(id=>!cryptoPublicKeyCache.has(id));
+ if(missing.length){
+  const {data,error}=await db.from("user_crypto_keys").select("user_id,public_key,key_version").in("user_id",missing);
+  if(error)throw new Error("Could not load a chat member's encryption key: "+error.message);
+  (data||[]).forEach(row=>cryptoPublicKeyCache.set(row.user_id,row));
+ }
+ const result={};
+ ids.forEach(id=>{const row=cryptoPublicKeyCache.get(id);if(row)result[id]=row;});
+ return result;
+}
+async function deriveConversationKey(privateKey,publicKeyB64,roomId,senderId,recipientId){
+ const publicKey=await crypto.subtle.importKey("spki",b64ToBytes(publicKeyB64),{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const shared=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",shared,"HKDF",false,["deriveKey"]);
+ const info=new TextEncoder().encode("communate-it|e2ee-v1|"+roomId+"|"+senderId+"|"+recipientId);
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new TextEncoder().encode("communate-it-e2ee-v1"),info},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function getRoomRecipientIds(roomId,isGroup){
+ if(isGroup){
+  const {data,error}=await db.from("group_members").select("user_id").eq("room_id",roomId).is("left_at",null);
+  if(error)throw new Error("Could not verify active group members: "+error.message);
+  return [...new Set((data||[]).map(row=>row.user_id).concat(currentUser.id))];
+ }
+ let partnerId=currentPartnerId;
+ if(!partnerId){
+  const {data,error}=await db.from("chats").select("user1,user2").eq("id",roomId).single();
+  if(error)throw new Error("Could not verify private chat participants: "+error.message);
+  partnerId=data.user1===currentUser.id?data.user2:data.user1;
+ }
+ if(!partnerId)throw new Error("The other chat participant could not be verified.");
+ return [...new Set([currentUser.id,partnerId])];
+}
+async function encryptChatContent(plainText,roomId,isGroup){
+ if(!cryptoIdentityReady)await ensureCryptoIdentity(currentUser.id);
+ const local=await cryptoStoreGet(currentUser.id);
+ if(!local?.privateKey)throw new Error("Your private encryption key is unavailable in this browser.");
+ const recipientIds=await getRoomRecipientIds(roomId,isGroup);
+ const keys=await getRemoteCryptoKeys(recipientIds);
+ const missing=recipientIds.filter(id=>!keys[id]);
+ if(missing.length)throw new Error("Encryption is not ready for every chat member yet. Ask them to open Communate it once, then try again. No unencrypted message was sent.");
+ const recipients={};
+ for(const recipientId of recipientIds){
+  const key=await deriveConversationKey(local.privateKey,keys[recipientId].public_key,roomId,currentUser.id,recipientId);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(plainText));
+  recipients[recipientId]={iv:bytesToB64(iv),data:bytesToB64(encrypted)};
+ }
+ return "[[E2EE1:"+JSON.stringify({v:1,room:roomId,sender:currentUser.id,recipients})+"]]";
+}
+async function decryptChatContent(storedContent,roomId,senderId){
+ const raw=String(storedContent||"");
+ if(!raw.startsWith("[[E2EE1:"))return raw; // Existing messages remain readable as legacy plaintext.
+ try{
+  const envelope=JSON.parse(raw.slice(8,-2));
+  if(envelope.v!==1||envelope.room!==roomId||envelope.sender!==senderId)throw new Error("Message context mismatch.");
+  const packet=envelope.recipients?.[currentUser.id];
+  if(!packet)throw new Error("No key envelope exists for this account.");
+  const local=await cryptoStoreGet(currentUser.id);
+  if(!local?.privateKey)throw new Error("Private key is missing on this device.");
+  const keys=await getRemoteCryptoKeys([senderId]);
+  if(!keys[senderId])throw new Error("Sender's public key is unavailable.");
+  const key=await deriveConversationKey(local.privateKey,keys[senderId].public_key,roomId,senderId,currentUser.id);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(packet.iv)},key,b64ToBytes(packet.data));
+  return new TextDecoder().decode(plain);
+ }catch(error){
+  console.warn("E2EE message could not be decrypted:",error);
+  return "[[LOCKED_MESSAGE]]";
+ }
+}
+
 function decodeMessageContent(content){
 let text=String(content||""),reply=null;
 const match=text.match(/^\[\[REPLY:([\s\S]*?)\]\]/);
@@ -1334,7 +1471,7 @@ if(match){try{reply=JSON.parse(decodeURIComponent(match[1]));text=text.slice(mat
 return {text,reply};
 }
 function setReplyTarget(item,author){
-const parsed=decodeMessageContent(item.content);
+const parsed=decodeMessageContent(decryptedMessageCache.get(item.id)||item.content);
 let preview=parsed.text;
 if(preview.startsWith("[[IMAGE:"))preview="📷 Photo";
 replyTarget={id:item.id,text:preview.slice(0,180)};
@@ -1373,9 +1510,10 @@ sendingMessage=true;
 document.getElementById("sendBtn").disabled=true;
 
 try{
+const encryptedContent=await encryptChatContent(content,groupId||roomId,!!groupId);
 const result=groupId
-?await db.from("group_messages").insert({room_id:groupId,sender_id:currentUser.id,content})
-:await db.from("messages").insert({chat_id:roomId,sender_id:currentUser.id,content});
+?await db.from("group_messages").insert({room_id:groupId,sender_id:currentUser.id,content:encryptedContent})
+:await db.from("messages").insert({chat_id:roomId,sender_id:currentUser.id,content:encryptedContent});
 if(result.error)throw result.error;
 if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId)){
 input.value="";
