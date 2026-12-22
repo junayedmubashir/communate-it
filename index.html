@@ -724,7 +724,7 @@ function startTypingChannel(roomId,isGroup){
 stopTypingChannel();
 setupCallChannel(roomId,isGroup);
 const topic=(isGroup?"group-typing-":"chat-typing-")+roomId;
-typingChannel=db.channel(topic,{config:{broadcast:{self:false}}});
+typingChannel=db.channel(topic,{config:{private:true,broadcast:{self:false}}});
 typingChannel.on("broadcast",{event:"typing"},({payload})=>{
 if(!payload||payload.user_id===currentUser?.id)return;
 const indicator=document.getElementById("typingIndicator");
