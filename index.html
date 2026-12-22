@@ -375,7 +375,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div class="typing-indicator hidden" id="typingIndicator">Typing...</div>
 </div>
 </div>
-<div style="display:flex;gap:8px;align-items:center"><button id="chatFriendsToggle" onclick="toggleChatFriends()" style="width:auto;margin:0;padding:9px 12px;background:#8b7cf6;color:white">👥 Friends</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
+<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><div id="chatSafetyActions" style="display:flex;gap:5px"><button type="button" onclick="reportChatPartner()" style="width:auto;margin:0;padding:8px 10px;background:#725d9d;color:white">Report</button><button type="button" onclick="blockChatPartner()" style="width:auto;margin:0;padding:8px 10px;background:#a83f58;color:white">Block</button></div><button id="chatFriendsToggle" onclick="toggleChatFriends()" style="width:auto;margin:0;padding:9px 12px;background:#8b7cf6;color:white">👥 Friends</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
 </div>
 
 <div class="chat-note" id="chatRoomNote">You are connected. Say hello!</div>
@@ -917,6 +917,7 @@ activeChatId=chatId;
 startTypingChannel(chatId,false);
 searching=false;
 const addFriendBtn=document.getElementById("chatAddFriendBtn");
+document.getElementById("chatSafetyActions").classList.remove("hidden");
 addFriendBtn.classList.remove("hidden");
 addFriendBtn.textContent="＋ Add Friend";
 addFriendBtn.disabled=false;
@@ -1156,12 +1157,41 @@ if(item.sender_id===currentUser.id){
 const del=document.createElement("button");del.type="button";del.className="danger";del.textContent="Delete for everyone";
 del.addEventListener("click",()=>{menu.classList.add("hidden");deleteChatMessage(item.id,isGroup);});
 menu.appendChild(del);
+}else{
+const report=document.createElement("button");report.type="button";report.textContent="⚑ Report";
+report.addEventListener("click",()=>{menu.classList.add("hidden");reportUser(item.sender_id,isGroup?"group":"private",isGroup?activeGroupId:activeChatId);});
+menu.appendChild(report);
 }
 toggle.addEventListener("click",(event)=>{event.stopPropagation();menu.classList.toggle("hidden");});
 menu.addEventListener("click",event=>event.stopPropagation());
 wrap.append(toggle,menu);line.appendChild(wrap);
 }
 document.addEventListener("click",()=>document.querySelectorAll(".msg-menu").forEach(menu=>menu.classList.add("hidden")));
+async function reportUser(targetId,contextType,contextId){
+if(!currentUser||!targetId||targetId===currentUser.id||!contextId)return;
+const reason=window.prompt("Why are you reporting this user? (Harassment, spam, inappropriate content, threats, etc.)");
+if(reason===null)return;
+const cleanReason=reason.trim();
+if(cleanReason.length<2||cleanReason.length>80){chatMsg("Please enter a reason between 2 and 80 characters.");return;}
+const payload={reporter_id:currentUser.id,reported_id:targetId,context_type:contextType,reason:cleanReason};
+if(contextType==="private")payload.chat_id=contextId;else payload.group_room_id=contextId;
+const {error}=await db.from("user_reports").insert(payload);
+if(error){chatMsg("Could not submit report: "+error.message);return;}
+chatMsg("Report submitted. Thank you for helping keep Communate it safe.");
+}
+async function reportChatPartner(){
+if(!activeChatId||!currentPartnerId)return;
+await reportUser(currentPartnerId,"private",activeChatId);
+}
+async function blockChatPartner(){
+if(!activeChatId||!currentPartnerId||!currentUser)return;
+if(!window.confirm("Block this person? This will close the chat and prevent future random private matches between you."))return;
+const {error}=await db.from("user_blocks").insert({blocker_id:currentUser.id,blocked_id:currentPartnerId});
+if(error){chatMsg("Could not block user: "+error.message);return;}
+chatMsg("User blocked. This chat has been closed.");
+await exitChat();
+}
+
 async function deleteChatMessage(messageId,isGroup){
 if(!currentUser||!messageId)return;
 if(!window.confirm("Delete this message for everyone? This cannot be undone."))return;
@@ -1369,6 +1399,7 @@ document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
 currentPartnerUsername=null;
 document.getElementById("chatAddFriendBtn").classList.add("hidden");
+document.getElementById("chatSafetyActions").classList.add("hidden");
 document.getElementById("chatPartnerName").textContent="Random Group";
 document.getElementById("partnerStatus").textContent="4 members · Same age group";
 document.getElementById("chatRoomNote").textContent="Be respectful. Everyone in this room can see your messages.";
