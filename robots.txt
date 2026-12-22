@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://junayedmubashir.github.io/communate-it/sitemap.xml
