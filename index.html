@@ -699,11 +699,13 @@ const mime=file.type||mimeByExtension[extension];
 if(!["image/jpeg","image/png","image/webp","image/gif"].includes(mime)){chatMsg("Choose a JPG, PNG, WEBP, or GIF image (max 10 MB).");return;}
 const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[mime];
 const path=room+"/"+sender+"-"+crypto.randomUUID()+"."+ext;
-chatMsg("Uploading photo...");
+chatMsg("Encrypting and uploading photo...");
 try{
-const {error:uploadError}=await db.storage.from("chat-media").upload(path,file,{contentType:mime,upsert:false});
+const encrypted=await encryptChatPhoto(file,room,isGroup);
+const encryptedBlob=new Blob([encrypted.encryptedBytes],{type:mime});
+const {error:uploadError}=await db.storage.from("chat-media").upload(path,encryptedBlob,{contentType:mime,upsert:false});
 if(uploadError)throw new Error("Storage: "+uploadError.message);
-const content="[[IMAGE:"+path+"]]";
+const content="[[E2EEIMG1:"+JSON.stringify({v:1,room,sender,path,mime,fileIv:encrypted.fileIv,keys:encrypted.keyPackets})+"]]";
 const result=isGroup
 ?await db.from("group_messages").insert({room_id:room,sender_id:sender,content})
 :await db.from("messages").insert({chat_id:room,sender_id:sender,content});
@@ -1189,9 +1191,11 @@ const clearContent=await decryptChatContent(item.content,groupId,item.sender_id)
 const parsed=decodeMessageContent(clearContent);
 decryptedMessageCache.set(item.id,clearContent);
 appendReplyQuote(body,parsed.reply);
-if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
+if(typeof parsed.text==="string"&&parsed.text.startsWith("[[E2EEIMG1:")&&parsed.text.endsWith("]]")){
+try{const photoUrl=await decryptChatPhoto(parsed.text,groupId,item.sender_id,item.id);const img=document.createElement("img");img.src=photoUrl;img.alt="End-to-end encrypted photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}catch(error){body.textContent="🔒 Encrypted photo unavailable on this device.";console.warn(error);}
+}else if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
 const path=parsed.text.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
-if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
+if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Legacy photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.appendChild(document.createTextNode(parsed.text==="[[LOCKED_MESSAGE]]"?"🔒 This message cannot be decrypted on this device.":parsed.text));
 line.append(who,body);
 appendMessageMenu(line,item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member"),true);
@@ -1250,10 +1254,12 @@ const clearContent=await decryptChatContent(item.content,roomId,item.sender_id);
 const parsed=decodeMessageContent(clearContent);
 decryptedMessageCache.set(item.id,clearContent);
 appendReplyQuote(body,parsed.reply);
-if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
+if(typeof parsed.text==="string"&&parsed.text.startsWith("[[E2EEIMG1:")&&parsed.text.endsWith("]]")){
+try{const photoUrl=await decryptChatPhoto(parsed.text,roomId,item.sender_id,item.id);const img=document.createElement("img");img.src=photoUrl;img.alt="End-to-end encrypted photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}catch(error){body.textContent="🔒 Encrypted photo unavailable on this device.";console.warn(error);}
+}else if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
 const path=parsed.text.slice(8,-2);
 const photoUrl=await getChatPhotoUrl(path);
-if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
+if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Legacy photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.appendChild(document.createTextNode(parsed.text==="[[LOCKED_MESSAGE]]"?"🔒 This message cannot be decrypted on this device.":parsed.text));
 line.appendChild(body);
 appendMessageMenu(line,item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner"),false);
@@ -1462,6 +1468,49 @@ async function decryptChatContent(storedContent,roomId,senderId){
   console.warn("E2EE message could not be decrypted:",error);
   return "[[LOCKED_MESSAGE]]";
  }
+}
+
+
+const encryptedPhotoUrlCache=new Map();
+async function encryptChatPhoto(file,roomId,isGroup){
+ if(!cryptoIdentityReady)await ensureCryptoIdentity(currentUser.id);
+ const local=await cryptoStoreGet(currentUser.id);
+ if(!local?.privateKey)throw new Error("Your private encryption key is unavailable in this browser.");
+ const recipientIds=await getRoomRecipientIds(roomId,isGroup);
+ const keys=await getRemoteCryptoKeys(recipientIds);
+ if(recipientIds.some(id=>!keys[id]))throw new Error("Encryption is not ready for every chat member yet. No unencrypted photo was uploaded.");
+ const rawFileKey=crypto.getRandomValues(new Uint8Array(32));
+ const fileKey=await crypto.subtle.importKey("raw",rawFileKey,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+ const fileIv=crypto.getRandomValues(new Uint8Array(12));
+ const encryptedBytes=await crypto.subtle.encrypt({name:"AES-GCM",iv:fileIv},fileKey,await file.arrayBuffer());
+ const keyPackets={};
+ for(const recipientId of recipientIds){
+  const sharedKey=await deriveConversationKey(local.privateKey,keys[recipientId].public_key,roomId,currentUser.id,recipientId);
+  const keyIv=crypto.getRandomValues(new Uint8Array(12));
+  const encryptedFileKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:keyIv},sharedKey,rawFileKey);
+  keyPackets[recipientId]={iv:bytesToB64(keyIv),key:bytesToB64(encryptedFileKey)};
+ }
+ return {encryptedBytes,fileIv:bytesToB64(fileIv),keyPackets};
+}
+async function decryptChatPhoto(content,roomId,senderId,messageId){
+ if(encryptedPhotoUrlCache.has(messageId))return encryptedPhotoUrlCache.get(messageId);
+ const envelope=JSON.parse(String(content).slice(11,-2));
+ if(envelope.v!==1||envelope.room!==roomId||envelope.sender!==senderId)throw new Error("Photo context mismatch.");
+ const packet=envelope.keys?.[currentUser.id];
+ if(!packet)throw new Error("No photo key is available for this account.");
+ const local=await cryptoStoreGet(currentUser.id);
+ if(!local?.privateKey)throw new Error("Private key is missing on this device.");
+ const keys=await getRemoteCryptoKeys([senderId]);
+ if(!keys[senderId])throw new Error("Sender's public key is unavailable.");
+ const sharedKey=await deriveConversationKey(local.privateKey,keys[senderId].public_key,roomId,senderId,currentUser.id);
+ const rawFileKey=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(packet.iv)},sharedKey,b64ToBytes(packet.key));
+ const fileKey=await crypto.subtle.importKey("raw",rawFileKey,{name:"AES-GCM"},false,["decrypt"]);
+ const {data:encryptedBlob,error}=await db.storage.from("chat-media").download(envelope.path);
+ if(error||!encryptedBlob)throw new Error("Encrypted photo could not be downloaded.");
+ const decrypted=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.fileIv)},fileKey,await encryptedBlob.arrayBuffer());
+ const url=URL.createObjectURL(new Blob([decrypted],{type:envelope.mime||"image/jpeg"}));
+ encryptedPhotoUrlCache.set(messageId,url);
+ return url;
 }
 
 function decodeMessageContent(content){
