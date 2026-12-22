@@ -241,6 +241,15 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
   #chatBox #messageInput{font-size:16px!important;min-height:48px!important}
   #chatBox #sendBtn{min-width:70px!important;min-height:48px!important}
 }
+
+/* Compact emoji picker for chat */
+.chat-compose{position:relative}
+.emoji-toggle{flex:0 0 48px;width:48px;min-width:48px;height:48px;margin:0;padding:0;border-radius:14px;background:#263750;color:#fff;border:1px solid #405574;font-size:23px;box-shadow:none}
+.emoji-picker{position:absolute;z-index:20;left:max(12px,calc((100% - 900px)/2));bottom:calc(100% + 8px);display:grid;grid-template-columns:repeat(5,42px);gap:5px;padding:10px;border:1px solid #405574;border-radius:15px;background:#172943;box-shadow:0 12px 32px #0008}
+.emoji-picker.hidden{display:none!important}
+.emoji-picker button{width:42px;height:42px;margin:0;padding:0;border-radius:9px;background:#243a56;color:white;font-size:23px;box-shadow:none}
+.emoji-picker button:hover{background:#355575}
+@media(max-width:600px){.emoji-toggle{flex-basis:42px;width:42px;min-width:42px;height:46px}.emoji-picker{left:8px;grid-template-columns:repeat(5,40px);padding:8px}.emoji-picker button{width:40px;height:40px}}
 </style>
 </head>
 <body>
@@ -362,7 +371,9 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <button type="button" class="quick-reply" onclick="sendQuickMessage('Take care!')">Take care</button>
 </div>
 </div>
+<div id="emojiPicker" class="emoji-picker hidden" aria-label="Choose an emoji"><button type="button" onclick='insertChatEmoji("😀")'>😀</button><button type="button" onclick='insertChatEmoji("😂")'>😂</button><button type="button" onclick='insertChatEmoji("🥰")'>🥰</button><button type="button" onclick='insertChatEmoji("😍")'>😍</button><button type="button" onclick='insertChatEmoji("😉")'>😉</button><button type="button" onclick='insertChatEmoji("😊")'>😊</button><button type="button" onclick='insertChatEmoji("😎")'>😎</button><button type="button" onclick='insertChatEmoji("😭")'>😭</button><button type="button" onclick='insertChatEmoji("😡")'>😡</button><button type="button" onclick='insertChatEmoji("🥳")'>🥳</button><button type="button" onclick='insertChatEmoji("❤️")'>❤️</button><button type="button" onclick='insertChatEmoji("💕")'>💕</button><button type="button" onclick='insertChatEmoji("👍")'>👍</button><button type="button" onclick='insertChatEmoji("👎")'>👎</button><button type="button" onclick='insertChatEmoji("🙏")'>🙏</button><button type="button" onclick='insertChatEmoji("👏")'>👏</button><button type="button" onclick='insertChatEmoji("🔥")'>🔥</button><button type="button" onclick='insertChatEmoji("🎉")'>🎉</button><button type="button" onclick='insertChatEmoji("✨")'>✨</button><button type="button" onclick='insertChatEmoji("💯")'>💯</button></div>
 <div class="chat-compose">
+<button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
 <textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
@@ -616,6 +627,20 @@ document.getElementById("chatPartnerName").textContent="Anonymous";
 }
 }
 
+function toggleEmojiPicker(){
+const picker=document.getElementById('emojiPicker');
+picker.classList.toggle('hidden');
+}
+function insertChatEmoji(emoji){
+const input=document.getElementById('messageInput');
+const start=input.selectionStart??input.value.length;
+const end=input.selectionEnd??input.value.length;
+input.value=input.value.slice(0,start)+emoji+input.value.slice(end);
+const cursor=start+emoji.length;
+input.focus();
+input.setSelectionRange(cursor,cursor);
+document.getElementById('emojiPicker').classList.add('hidden');
+}
 function handleMessageKey(event){
 if(event.key==="Enter"&&!event.shiftKey){
 event.preventDefault();
