@@ -87,7 +87,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="chat-brand">
 <div class="chat-avatar">C</div>
 <div>
-<div class="chat-partner">Communate partner</div>
+<div class="chat-partner" id="chatPartnerName">Communate partner</div>
 <div class="chat-status" id="partnerStatus">Connected · Random chat</div>
 </div>
 </div>
@@ -272,13 +272,35 @@ document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("chatBox").classList.remove("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
+document.getElementById("chatPartnerName").textContent="Finding partner...";
 document.getElementById("partnerStatus").textContent="Connected · Random chat";
 document.getElementById("chatRoomNote").textContent="You are connected. Say hello!";
 document.getElementById("sendBtn").disabled=false;
 
+loadPartnerInfo(chatId);
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
 messageTimer=setInterval(loadMessages,2500);
+}
+
+async function loadPartnerInfo(chatId){
+try{
+const {data:room,error:roomError}=await db.from("chats")
+.select("user1,user2").eq("id",chatId).single();
+if(roomError)throw roomError;
+const partnerId=room.user1===currentUser.id?room.user2:room.user1;
+const {data:partner,error}=await db.from("profiles")
+.select("username").eq("id",partnerId).maybeSingle();
+if(error)throw error;
+if(activeChatId===chatId){
+document.getElementById("chatPartnerName").textContent=
+partner&&partner.username?partner.username:"Communate partner";
+}
+}catch(error){
+if(activeChatId===chatId){
+document.getElementById("chatPartnerName").textContent="Communate partner";
+}
+}
 }
 
 function handleMessageKey(event){
