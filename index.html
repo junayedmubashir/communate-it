@@ -1186,8 +1186,8 @@ function setReplyTarget(item,author){
 const parsed=decodeMessageContent(item.content);
 let preview=parsed.text;
 if(preview.startsWith("[[IMAGE:"))preview="📷 Photo";
-replyTarget={id:item.id,author,text:preview.slice(0,180)};
-document.getElementById("replyPreviewText").textContent="Replying to "+author+": "+replyTarget.text;
+replyTarget={id:item.id,text:preview.slice(0,180)};
+document.getElementById("replyPreviewText").textContent="Replying to message: "+replyTarget.text;
 document.getElementById("replyPreview").classList.add("active");
 document.getElementById("messageInput").focus();
 }
@@ -1195,9 +1195,8 @@ function cancelReply(){replyTarget=null;document.getElementById("replyPreview").
 function appendReplyQuote(container,reply){
 if(!reply)return;
 const quote=document.createElement("div");quote.className="msg-quote";
-const who=document.createElement("strong");who.textContent=reply.author||"Message";
 const content=document.createElement("div");content.textContent=reply.text||"";
-quote.append(who,content);container.appendChild(quote);
+quote.appendChild(content);container.appendChild(quote);
 }
 function sendQuickMessage(text){
 if(!text||(!activeChatId&&!activeGroupId))return;
