@@ -375,7 +375,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div class="typing-indicator hidden" id="typingIndicator">Typing...</div>
 </div>
 </div>
-<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><div id="chatSafetyActions" style="display:flex;gap:5px"><button type="button" onclick="reportChatPartner()" style="width:auto;margin:0;padding:8px 10px;background:#725d9d;color:white">Report</button><button type="button" onclick="blockChatPartner()" style="width:auto;margin:0;padding:8px 10px;background:#a83f58;color:white">Block</button></div><button id="chatFriendsToggle" onclick="toggleChatFriends()" style="width:auto;margin:0;padding:9px 12px;background:#8b7cf6;color:white">👥 Friends</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
+<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><div id="chatSafetyActions" style="display:flex;gap:5px"><button type="button" id="reportPartnerBtn" onclick="reportChatPartner()" disabled style="width:auto;margin:0;padding:8px 10px;background:#725d9d;color:white">Report</button><button type="button" id="blockPartnerBtn" onclick="blockChatPartner()" disabled style="width:auto;margin:0;padding:8px 10px;background:#a83f58;color:white">Block</button></div><button id="chatFriendsToggle" onclick="toggleChatFriends()" style="width:auto;margin:0;padding:9px 12px;background:#8b7cf6;color:white">👥 Friends</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
 </div>
 
 <div class="chat-note" id="chatRoomNote">You are connected. Say hello!</div>
@@ -908,6 +908,9 @@ function openChat(chatId){
 if(activeChatId||activeGroupId)return;
 activeGroupId=null;
 currentPartnerUsername=null;
+currentPartnerId=null;
+document.getElementById("reportPartnerBtn").disabled=true;
+document.getElementById("blockPartnerBtn").disabled=true;
 activeChatId=chatId;
 startTypingChannel(chatId,false);
 searching=false;
@@ -956,6 +959,8 @@ if(error)throw error;
 if(activeChatId===chatId){
 currentPartnerUsername=partner?.username||null;
 currentPartnerId=partnerId;
+document.getElementById("reportPartnerBtn").disabled=false;
+document.getElementById("blockPartnerBtn").disabled=false;
 document.getElementById("chatAddFriendBtn").classList.remove("hidden");
 document.getElementById("chatPartnerName").textContent="Anonymous";
 const recent=partner&&partner.last_seen&&(Date.now()-new Date(partner.last_seen).getTime()<90000);
@@ -966,6 +971,8 @@ partner&&partner.is_online&&recent?"🟢 Online":partner&&partner.last_seen?"Las
 if(activeChatId===chatId){
 currentPartnerUsername=null;
 currentPartnerId=null;
+document.getElementById("reportPartnerBtn").disabled=true;
+document.getElementById("blockPartnerBtn").disabled=true;
 document.getElementById("chatPartnerName").textContent="Anonymous";
 }
 }
