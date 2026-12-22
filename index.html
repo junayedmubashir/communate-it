@@ -426,10 +426,24 @@ return;
 document.getElementById("sendBtn").disabled=false;
 
 const {data,error}=await db.from("messages")
-.select("id,sender_id,content,created_at")
+.select("id,sender_id,content,created_at,seen_at")
 .eq("chat_id",roomId).order("created_at",{ascending:true});
 if(error)throw error;
 if(activeChatId!==roomId)return;
+
+// Mark incoming messages as seen only after this chat is open and messages load.
+const incomingIds=(data||[])
+.filter(item=>item.sender_id!==currentUser.id&&!item.seen_at)
+.map(item=>item.id);
+if(incomingIds.length){
+const seenAt=new Date().toISOString();
+const {error:seenError}=await db.from("messages")
+.update({seen_at:seenAt})
+.in("id",incomingIds)
+.is("seen_at",null);
+if(seenError)console.warn("Read receipt update failed:",seenError.message);
+else (data||[]).forEach(item=>{if(incomingIds.includes(item.id))item.seen_at=seenAt;});
+}
 
 const box=document.getElementById("messages");
 box.replaceChildren();
@@ -437,7 +451,15 @@ box.replaceChildren();
 (data||[]).forEach(item=>{
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
-line.textContent=item.content;
+const body=document.createElement("div");
+body.textContent=item.content;
+line.appendChild(body);
+if(item.sender_id===currentUser.id){
+const receipt=document.createElement("small");
+receipt.style.cssText="display:block;text-align:right;font-size:10px;opacity:.8;margin-top:5px";
+receipt.textContent=item.seen_at?"✓✓ Seen":"✓ Unseen";
+line.appendChild(receipt);
+}
 box.appendChild(line);
 });
 
