@@ -104,10 +104,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="chat-status" id="partnerStatus">Connected · Random chat</div>
 </div>
 </div>
-<div style="display:flex;gap:8px;align-items:center"><button id="chatAddFriendBtn" onclick="addChatPartner()" style="width:auto;margin:0;padding:10px 12px;background:#55e6c1;color:#07111e">＋ Add Friend</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
+<div style="display:flex;gap:8px;align-items:center"><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
 </div>
 
 <div class="chat-note" id="chatRoomNote">You are connected. Say hello!</div>
+<div style="display:flex;justify-content:flex-end;padding:8px 12px 0"><button id="chatAddFriendBtn" onclick="addChatPartner()" style="width:auto;margin:0;padding:9px 14px;background:#55e6c1;color:#07111e;border-radius:18px">＋ Add Friend</button></div>
 <div id="messages"></div>
 
 <div class="chat-compose">
