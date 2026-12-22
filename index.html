@@ -78,8 +78,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <h2>Welcome to Communate it!</h2>
 <p id="welcome"></p>
 <p id="profileInfo"></p>
+
+<div id="friendsPanel" style="margin:18px 0;padding:16px;background:#111a2d;border-radius:12px;text-align:left">
+<h3 style="margin-top:0;color:#55e6c1">Friends</h3>
+<input id="friendUsername" placeholder="Enter username to add friend">
+<button onclick="sendFriendRequest()">Add Friend</button>
+<p id="friendMessage" style="color:#ffd36a"></p>
+<h4>Friend Requests</h4><div id="friendRequests">No requests yet.</div>
+<h4>My Friends</h4><div id="friendList">No friends yet.</div>
+</div>
+
 <button id="findBtn" onclick="findChat()">Find Random Chat</button>
 <button id="cancelSearchBtn" class="hidden" onclick="cancelSearch()" style="background:#293950;color:white">Cancel Search</button>
+<button id="findGroupBtn" onclick="findGroup()" style="background:#8b7cf6;color:white">Find Random Group (4 people)</button>
+<button id="cancelGroupBtn" class="hidden" onclick="cancelGroupSearch()" style="background:#293950;color:white">Cancel Group Search</button>
 <p id="chatMessage"></p>
 
 <div id="chatBox" class="hidden">
@@ -111,9 +123,9 @@ const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-let currentUser=null,activeChatId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null;
+let currentUser=null,activeChatId=null,activeGroupId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null;
 let searchStartedAt=null,searching=false,checkingMatch=false;
-let loadingMessages=false,sendingMessage=false;
+let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
 
 function msg(text){document.getElementById("message").textContent=text}
 function chatMsg(text){document.getElementById("chatMessage").textContent=text}
@@ -122,6 +134,7 @@ function stopTimers(){
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 if(messageTimer){clearInterval(messageTimer);messageTimer=null}
 if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null}
+if(messageTimer){clearInterval(messageTimer);messageTimer=null}
 }
 
 async function signup(){
@@ -173,7 +186,10 @@ currentUser=user;
 if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null;}
 stopTimers();
 activeChatId=null;
+activeGroupId=null;
 searching=false;
+groupSearching=false;
+if(groupMatchTimer){clearInterval(groupMatchTimer);groupMatchTimer=null;}
 searchStartedAt=null;
 
 document.getElementById("authBox").classList.add("hidden");
@@ -205,6 +221,7 @@ document.getElementById("profileInfo").textContent=
 " | Gender: "+data.gender+" | Group: "+data.age_group;
 await updatePresence(true);
 presenceTimer=setInterval(()=>updatePresence(true),30000);
+await renderFriends();
 }
 
 async function findChat(){
@@ -265,7 +282,8 @@ finally{checkingMatch=false}
 }
 
 function openChat(chatId){
-if(activeChatId)return;
+if(activeChatId||activeGroupId)return;
+activeGroupId=null;
 activeChatId=chatId;
 searching=false;
 
@@ -325,6 +343,19 @@ sendMessage();
 }
 
 async function exitChat(){
+if(activeGroupId){
+const leavingGroupId=activeGroupId;
+stopTimers();
+activeGroupId=null;
+document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("messages").replaceChildren();
+document.getElementById("messageInput").value="";
+document.getElementById("findBtn").disabled=false;
+document.getElementById("findGroupBtn").disabled=false;
+const {error}=await db.rpc("leave_random_group",{p_room_id:leavingGroupId});
+chatMsg(error?"Group exit error: "+error.message:"You left the group. You can join another group.");
+return;
+}
 if(!activeChatId)return;
 const leavingChatId=activeChatId;
 stopTimers();
@@ -341,11 +372,38 @@ if(error)chatMsg("You left the room. Room status update: "+error.message);
 }
 
 async function loadMessages(){
-if(!activeChatId||loadingMessages)return;
+if((!activeChatId&&!activeGroupId)||loadingMessages)return;
 loadingMessages=true;
 const roomId=activeChatId;
+const groupId=activeGroupId;
 
 try{
+if(groupId){
+const {data:group,error:groupError}=await db.from("group_rooms").select("status").eq("id",groupId).single();
+if(groupError)throw groupError;
+if(group.status!=="active"){
+stopTimers();activeGroupId=null;
+document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("findGroupBtn").disabled=false;
+chatMsg("This group has ended. Find another group.");
+return;
+}
+const {data:groupData,error:groupMsgError}=await db.from("group_messages")
+.select("id,sender_id,content,created_at").eq("room_id",groupId).order("created_at",{ascending:true});
+if(groupMsgError)throw groupMsgError;
+if(activeGroupId!==groupId)return;
+const groupBox=document.getElementById("messages");
+groupBox.replaceChildren();
+(groupData||[]).forEach(item=>{
+const line=document.createElement("div");
+line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
+line.textContent=item.content;
+groupBox.appendChild(line);
+});
+groupBox.scrollTop=groupBox.scrollHeight;
+return;
+}
+
 const {data:room,error:roomError}=await db.from("chats")
 .select("status").eq("id",roomId).single();
 if(roomError)throw roomError;
@@ -387,26 +445,139 @@ finally{loadingMessages=false}
 async function sendMessage(){
 const input=document.getElementById("messageInput");
 const content=input.value.trim();
-if(!content||!activeChatId||!currentUser||sendingMessage)return;
+if(!content||(!activeChatId&&!activeGroupId)||!currentUser||sendingMessage)return;
 
 const roomId=activeChatId;
+const groupId=activeGroupId;
 sendingMessage=true;
 document.getElementById("sendBtn").disabled=true;
 
 try{
-const {error}=await db.from("messages").insert({
-chat_id:roomId,sender_id:currentUser.id,content
-});
-if(error)throw error;
-if(activeChatId===roomId){
+const result=groupId
+?await db.from("group_messages").insert({room_id:groupId,sender_id:currentUser.id,content})
+:await db.from("messages").insert({chat_id:roomId,sender_id:currentUser.id,content});
+if(result.error)throw result.error;
+if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId)){
 input.value="";
 await loadMessages();
 }
 }catch(error){chatMsg("Send error: "+error.message)}
 finally{
 sendingMessage=false;
-if(activeChatId===roomId)document.getElementById("sendBtn").disabled=false;
+if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId))document.getElementById("sendBtn").disabled=false;
 }
+}
+
+
+async function sendFriendRequest(){
+const input=document.getElementById("friendUsername");
+const username=input.value.trim();
+if(!username){document.getElementById("friendMessage").textContent="Enter a username first.";return;}
+const {error}=await db.rpc("send_friend_request",{p_username:username});
+document.getElementById("friendMessage").textContent=error?error.message:"Friend request sent!";
+if(!error)input.value="";
+await renderFriends();
+}
+
+async function respondFriendRequest(requestId,accept){
+const {error}=await db.rpc("respond_friend_request",{p_request_id:requestId,p_accept:accept});
+document.getElementById("friendMessage").textContent=error?error.message:(accept?"Friend request accepted.":"Request declined.");
+await renderFriends();
+}
+
+async function renderFriends(){
+if(!currentUser)return;
+const requestsBox=document.getElementById("friendRequests");
+const friendsBox=document.getElementById("friendList");
+if(!requestsBox||!friendsBox)return;
+requestsBox.replaceChildren();friendsBox.replaceChildren();
+const {data:requests,error:reqError}=await db.from("friend_requests")
+.select("id,sender_id,created_at").eq("receiver_id",currentUser.id).eq("status","pending").order("created_at",{ascending:false});
+if(reqError){requestsBox.textContent="Could not load requests: "+reqError.message;}
+else if(!requests||!requests.length){requestsBox.textContent="No new requests.";}
+else for(const request of requests){
+const {data:profile}=await db.from("profiles").select("username").eq("id",request.sender_id).maybeSingle();
+const row=document.createElement("div");row.style.cssText="padding:8px 0;border-bottom:1px solid #334";
+const label=document.createElement("span");label.textContent=(profile?.username||"A user")+" sent a friend request. ";
+row.appendChild(label);
+const yes=document.createElement("button");yes.textContent="Accept";yes.style.width="auto";yes.onclick=()=>respondFriendRequest(request.id,true);
+const no=document.createElement("button");no.textContent="Decline";no.style.width="auto";no.style.background="#39465c";no.style.color="white";no.onclick=()=>respondFriendRequest(request.id,false);
+row.append(yes,no);requestsBox.appendChild(row);
+}
+const {data:links,error:friendError}=await db.from("friendships").select("user_low,user_high");
+if(friendError){friendsBox.textContent="Could not load friends: "+friendError.message;return;}
+const mine=(links||[]).map(x=>x.user_low===currentUser.id?x.user_high:x.user_low);
+if(!mine.length){friendsBox.textContent="No friends yet.";}
+for(const id of mine){
+const {data:profile}=await db.from("profiles").select("username,country").eq("id",id).maybeSingle();
+const row=document.createElement("div");row.style.cssText="padding:7px 0;border-bottom:1px solid #334";
+row.textContent=(profile?.username||"Friend")+" · "+(profile?.country||"");
+friendsBox.appendChild(row);
+}
+}
+
+async function findGroup(){
+if(!currentUser||groupSearching||activeGroupId||activeChatId)return;
+groupSearching=true;
+document.getElementById("findGroupBtn").disabled=true;
+document.getElementById("findBtn").disabled=true;
+document.getElementById("cancelGroupBtn").classList.remove("hidden");
+chatMsg("Looking for 3 other people in your age group...");
+await checkGroupMatch();
+if(groupSearching&&!activeGroupId)groupMatchTimer=setInterval(checkGroupMatch,2500);
+}
+
+async function checkGroupMatch(){
+if(!groupSearching||checkingGroup||!currentUser)return;
+checkingGroup=true;
+try{
+const {data,error}=await db.rpc("join_random_group");
+if(error)throw error;
+const result=Array.isArray(data)?data[0]:data;
+if(result?.matched&&result?.room_id){
+groupSearching=false;
+if(groupMatchTimer){clearInterval(groupMatchTimer);groupMatchTimer=null;}
+document.getElementById("cancelGroupBtn").classList.add("hidden");
+openGroupChat(result.room_id);
+}
+}catch(error){
+groupSearching=false;
+if(groupMatchTimer){clearInterval(groupMatchTimer);groupMatchTimer=null;}
+document.getElementById("findGroupBtn").disabled=false;
+document.getElementById("findBtn").disabled=false;
+document.getElementById("cancelGroupBtn").classList.add("hidden");
+chatMsg("Group matching error: "+error.message);
+}finally{checkingGroup=false;}
+}
+
+async function cancelGroupSearch(){
+if(!groupSearching)return;
+groupSearching=false;
+if(groupMatchTimer){clearInterval(groupMatchTimer);groupMatchTimer=null;}
+const {error}=await db.rpc("leave_random_group_queue");
+document.getElementById("cancelGroupBtn").classList.add("hidden");
+document.getElementById("findGroupBtn").disabled=false;
+document.getElementById("findBtn").disabled=false;
+chatMsg(error?"Could not cancel group search: "+error.message:"Group search cancelled.");
+}
+
+async function openGroupChat(roomId){
+activeChatId=null;activeGroupId=roomId;searching=false;groupSearching=false;
+if(matchTimer){clearInterval(matchTimer);matchTimer=null;}
+if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null;}
+document.getElementById("findBtn").disabled=true;
+document.getElementById("findGroupBtn").disabled=true;
+document.getElementById("cancelGroupBtn").classList.add("hidden");
+document.getElementById("chatBox").classList.remove("hidden");
+document.getElementById("messages").replaceChildren();
+document.getElementById("messageInput").value="";
+document.getElementById("chatPartnerName").textContent="Random Group";
+document.getElementById("partnerStatus").textContent="4 members · Same age group";
+document.getElementById("chatRoomNote").textContent="Be respectful. Everyone in this room can see your messages.";
+document.getElementById("sendBtn").disabled=false;
+loadMessages();
+if(messageTimer)clearInterval(messageTimer);
+messageTimer=setInterval(loadMessages,2500);
 }
 
 async function logout(){
@@ -415,11 +586,15 @@ if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null;}
 await updatePresence(false);
 if(searching){await db.rpc("leave_random_queue");}
 if(activeChatId){await db.rpc("close_random_chat",{p_chat_id:activeChatId});}
+if(activeGroupId){await db.rpc("leave_random_group",{p_room_id:activeGroupId});}
+if(groupSearching){await db.rpc("leave_random_group_queue");}
 await db.auth.signOut();
 
 currentUser=null;
 activeChatId=null;
+activeGroupId=null;
 searching=false;
+groupSearching=false;
 searchStartedAt=null;
 
 document.getElementById("dashboard").classList.add("hidden");
