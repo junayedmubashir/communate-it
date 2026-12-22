@@ -337,7 +337,10 @@ activeGroupId=null;
 currentPartnerUsername=null;
 activeChatId=chatId;
 searching=false;
-document.getElementById("chatAddFriendBtn").classList.remove("hidden");
+const addFriendBtn=document.getElementById("chatAddFriendBtn");
+addFriendBtn.classList.remove("hidden");
+addFriendBtn.textContent="＋ Add Friend";
+addFriendBtn.disabled=false;
 
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 
@@ -562,12 +565,17 @@ if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId))documen
 
 
 async function addChatPartner(){
-if(!currentPartnerUsername){chatMsg("Could not find this chat partner. Please try again.");return;}
-const {error}=await db.rpc("send_friend_request",{p_username:currentPartnerUsername});
-if(error){chatMsg(error.message);return;}
 const btn=document.getElementById("chatAddFriendBtn");
-btn.textContent="✓ Request Sent";
+if(!currentPartnerUsername){chatMsg("Partner profile is still loading. Please try again in a moment.");return;}
+if(btn.disabled)return;
 btn.disabled=true;
+const {error}=await db.rpc("send_friend_request",{p_username:currentPartnerUsername});
+if(error){
+btn.disabled=false;
+chatMsg(error.message);
+return;
+}
+btn.textContent="✓ Request Sent";
 chatMsg("Friend request sent!");
 }
 
