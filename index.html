@@ -445,7 +445,7 @@ if(!panel.classList.contains("hidden"))renderFriends();
 }
 
 
-let callChannel=null,callRoomId=null,callIsGroup=false,callLocalStream=null,callPeers=new Map(),callPendingOffer=null,callModeVideo=false,callMuted=false,callCameraOff=false;
+let callChannel=null,callRoomId=null,callIsGroup=false,callLocalStream=null,callPeers=new Map(),callPendingOffer=null,callModeVideo=false,callMuted=false,callCameraOff=false,callInviterId=null;
 const rtcConfig={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]};
 function callTopic(){return "call-"+callRoomId;}
 function showCallOverlay(incoming=false){
@@ -489,7 +489,7 @@ await sendCallSignal("invite",null,{video:callModeVideo});
 async function handleCallSignal(p){
 if(p.type==="invite"){
 if(callRoomId!==p.room)setupCallChannel(p.room,!!activeGroupId);
-callModeVideo=!!p.video;callPendingOffer=null;
+callModeVideo=!!p.video;callInviterId=p.from;callPendingOffer=null;
 document.getElementById("callTitle").textContent=callModeVideo?"Incoming video call":"Incoming audio call";
 document.getElementById("callStatus").textContent="Someone is calling you.";
 document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVideo);
@@ -515,7 +515,7 @@ document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVid
 document.getElementById("remoteCallVideo").classList.toggle("hidden",!callModeVideo);
 document.getElementById("callStatus").textContent="Joining call...";
 document.getElementById("incomingCallActions").classList.add("hidden");document.getElementById("activeCallActions").classList.remove("hidden");
-await sendCallSignal("accept",null);
+await sendCallSignal("accept",callInviterId);
 }catch(e){chatMsg("Could not join call: "+e.message);await endChatCall();}
 }
 async function declineChatCall(){await sendCallSignal("decline",null);await endChatCall(false);}
