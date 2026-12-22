@@ -401,7 +401,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <button type="button" class="chat-tool" title="Send photo" aria-label="Send photo" onclick="document.getElementById('chatMediaInput').click()">📷</button>
 <button type="button" class="chat-tool" title="Audio call" aria-label="Audio call" onclick="startChatCall(false)">📞</button>
 <button type="button" class="chat-tool" title="Video call" aria-label="Video call" onclick="startChatCall(true)">📹</button>
-</div><button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
+</div>
 <textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)" oninput="notifyTyping()"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
