@@ -296,8 +296,9 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div style="display:flex;justify-content:flex-end;padding:8px 12px 0"><button id="chatAddFriendBtn" onclick="addChatPartner()" style="width:auto;margin:0;padding:9px 14px;background:#55e6c1;color:#07111e;border-radius:18px">＋ Add Friend</button></div>
 <div id="friendsPanel" class="hidden" style="margin:10px 12px;padding:16px;background:#111a2d;border-radius:12px;text-align:left">
 <h3 style="margin-top:0;color:#55e6c1">Friends</h3>
-<input id="friendUsername" placeholder="Enter username to add friend">
-<button onclick="sendFriendRequest()">Add Friend</button>
+<input id="friendUsername" placeholder="Search exact username to add friend">
+<button onclick="sendFriendRequest()">Search Username</button>
+<div id="friendSearchResults"></div>
 <p id="friendMessage" style="color:#ffd36a"></p>
 <h4>Friend Requests</h4><div id="friendRequests">No requests yet.</div>
 <h4>My Friends</h4><div id="friendList">No friends yet.</div>
@@ -353,7 +354,7 @@ const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
+let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,currentPartnerId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
 let searchStartedAt=null,searching=false,checkingMatch=false;
 let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
 
@@ -563,6 +564,7 @@ const {data:partner,error}=await db.from("profiles")
 if(error)throw error;
 if(activeChatId===chatId){
 currentPartnerUsername=partner?.username||null;
+currentPartnerId=partnerId;
 document.getElementById("chatAddFriendBtn").classList.remove("hidden");
 document.getElementById("chatPartnerName").textContent="Anonymous";
 const recent=partner&&partner.last_seen&&(Date.now()-new Date(partner.last_seen).getTime()<90000);
@@ -572,6 +574,7 @@ partner&&partner.is_online&&recent?"🟢 Online":partner&&partner.last_seen?"Las
 }catch(error){
 if(activeChatId===chatId){
 currentPartnerUsername=null;
+currentPartnerId=null;
 document.getElementById("chatPartnerName").textContent="Anonymous";
 }
 }
@@ -756,10 +759,10 @@ if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId))documen
 
 async function addChatPartner(){
 const btn=document.getElementById("chatAddFriendBtn");
-if(!currentPartnerUsername){chatMsg("Partner profile is still loading. Please try again in a moment.");return;}
+if(!currentPartnerId){chatMsg("Partner profile is still loading. Please try again in a moment.");return;}
 if(btn.disabled)return;
 btn.disabled=true;
-const {error}=await db.rpc("send_friend_request",{p_username:currentPartnerUsername});
+const {error}=await db.rpc("send_friend_request",{p_target_id:currentPartnerId});
 if(error){
 btn.disabled=false;
 chatMsg(error.message);
@@ -772,11 +775,25 @@ chatMsg("Friend request sent!");
 async function sendFriendRequest(){
 const input=document.getElementById("friendUsername");
 const username=input.value.trim();
-if(!username){document.getElementById("friendMessage").textContent="Enter a username first.";return;}
-const {error}=await db.rpc("send_friend_request",{p_username:username});
-document.getElementById("friendMessage").textContent=error?error.message:"Friend request sent!";
-if(!error)input.value="";
-await renderFriends();
+const results=document.getElementById("friendSearchResults");
+const message=document.getElementById("friendMessage");
+results.replaceChildren();
+if(!username){message.textContent="Enter a username first.";return;}
+message.textContent="Searching...";
+const {data,error}=await db.rpc("search_users_by_username",{p_username:username});
+if(error){message.textContent=error.message;return;}
+if(!data||!data.length){message.textContent="No matching account found in your age group.";return;}
+message.textContent=data.length===1?"1 account found. Select it to send a request.":data.length+" accounts found. Choose the correct public code.";
+for(const person of data){
+ const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #334";
+ const label=document.createElement("span");label.textContent=person.username+" · "+person.public_code;
+ const send=document.createElement("button");send.type="button";send.textContent="Add";send.style.width="auto";send.onclick=async()=>{
+  send.disabled=true;const result=await db.rpc("send_friend_request",{p_target_id:person.user_id});
+  message.textContent=result.error?result.error.message:"Friend request sent to "+person.username+" ("+person.public_code+").";
+  if(!result.error){results.replaceChildren();input.value="";await renderFriends();}else send.disabled=false;
+ };
+ row.append(label,send);results.appendChild(row);
+}
 }
 
 async function respondFriendRequest(requestId,accept){
@@ -796,9 +813,9 @@ const {data:requests,error:reqError}=await db.from("friend_requests")
 if(reqError){requestsBox.textContent="Could not load requests: "+reqError.message;}
 else if(!requests||!requests.length){requestsBox.textContent="No new requests.";}
 else for(const request of requests){
-const {data:profile}=await db.from("profiles").select("username").eq("id",request.sender_id).maybeSingle();
+const {data:profile}=await db.from("profiles").select("username,public_code").eq("id",request.sender_id).maybeSingle();
 const row=document.createElement("div");row.style.cssText="padding:8px 0;border-bottom:1px solid #334";
-const label=document.createElement("span");label.textContent=(profile?.username||"A user")+" sent a friend request. ";
+const label=document.createElement("span");label.textContent=(profile?.username||"A user")+(profile?.public_code?" · "+profile.public_code:"")+" sent a friend request. ";
 row.appendChild(label);
 const yes=document.createElement("button");yes.textContent="Accept";yes.style.width="auto";yes.onclick=()=>respondFriendRequest(request.id,true);
 const no=document.createElement("button");no.textContent="Decline";no.style.width="auto";no.style.background="#39465c";no.style.color="white";no.onclick=()=>respondFriendRequest(request.id,false);
@@ -809,9 +826,9 @@ if(friendError){friendsBox.textContent="Could not load friends: "+friendError.me
 const mine=(links||[]).map(x=>x.user_low===currentUser.id?x.user_high:x.user_low);
 if(!mine.length){friendsBox.textContent="No friends yet.";}
 for(const id of mine){
-const {data:profile}=await db.from("profiles").select("username,country").eq("id",id).maybeSingle();
+const {data:profile}=await db.from("profiles").select("username,country,public_code").eq("id",id).maybeSingle();
 const row=document.createElement("div");row.style.cssText="padding:7px 0;border-bottom:1px solid #334";
-row.textContent=(profile?.username||"Friend")+" · "+(profile?.country||"");
+row.textContent=(profile?.username||"Friend")+(profile?.public_code?" · "+profile.public_code:"");
 friendsBox.appendChild(row);
 }
 }
