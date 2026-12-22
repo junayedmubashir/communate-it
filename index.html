@@ -388,7 +388,7 @@ id:data.user.id,username,country:"Not set",age,gender,age_group
 });
 if(profileError){
 await db.auth.signOut();
-if(profileError.code==="23505")throw new Error("That username is already taken. Choose another one.");
+if(profileError.code==="23505")throw new Error("Could not create a unique account code. Please try again.");
 throw profileError;
 }
 await showDashboard(data.user);
