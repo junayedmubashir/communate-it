@@ -64,6 +64,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #messages{flex:1;min-height:0;height:auto;overflow-y:auto;text-align:left;background:radial-gradient(ellipse at top,#1a2940 0%,#101827 65%);padding:22px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:10px}
 .msg{width:fit-content;max-width:min(72%,560px);background:#293950;color:#f4f7fb;padding:12px 16px;margin:0;border-radius:18px 18px 18px 5px;overflow-wrap:anywhere;line-height:1.45;box-shadow:0 3px 12px #0002}
 .msg.mine{align-self:flex-end;background:linear-gradient(135deg,#168b78,#116a68);color:white;border-radius:18px 18px 5px 18px}
+.msg-reply-btn{display:block;margin-top:7px;padding:3px 8px;width:auto;border:1px solid #ffffff35;border-radius:12px;background:#ffffff12;color:inherit;font-size:11px;box-shadow:none}
+.msg-quote{padding:7px 9px;margin-bottom:7px;border-left:3px solid #62e8c5;background:#0002;border-radius:5px;font-size:12px;opacity:.9;overflow-wrap:anywhere}
+.reply-preview{display:none;flex:1 0 100%;width:100%;box-sizing:border-box;padding:8px 12px;border-left:3px solid #62e8c5;background:#21334b;border-radius:8px;color:#eaf4ff;font-size:12px}
+.reply-preview.active{display:block}
+.reply-preview button{float:right;width:auto;margin:0;padding:2px 8px;background:transparent;border:0;color:#fff;box-shadow:none}
+.chat-compose{flex-wrap:wrap}
+
 .chat-compose{display:flex;align-items:flex-end;gap:10px;padding:14px max(14px,calc((100% - 850px)/2));background:#172338;border-top:1px solid #2a3850}
 #messageInput{flex:1;min-width:0;resize:none;margin:0;max-height:120px;background:#25344b;border:1px solid #3a4b64;border-radius:20px;padding:13px 16px}
 #sendBtn{width:auto;min-width:86px;margin:0;border-radius:22px;padding:13px 18px}
@@ -394,6 +401,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 </div>
 
 <div class="chat-compose">
+<div id="replyPreview" class="reply-preview"><span id="replyPreviewText"></span><button type="button" onclick="cancelReply()" aria-label="Cancel reply">✕</button></div>
 <div id="emojiPicker" class="emoji-picker hidden" aria-label="Choose an emoji"><button type="button" onclick='insertChatEmoji("😀")'>😀</button><button type="button" onclick='insertChatEmoji("😂")'>😂</button><button type="button" onclick='insertChatEmoji("🥰")'>🥰</button><button type="button" onclick='insertChatEmoji("😍")'>😍</button><button type="button" onclick='insertChatEmoji("😉")'>😉</button><button type="button" onclick='insertChatEmoji("😊")'>😊</button><button type="button" onclick='insertChatEmoji("😎")'>😎</button><button type="button" onclick='insertChatEmoji("😭")'>😭</button><button type="button" onclick='insertChatEmoji("😡")'>😡</button><button type="button" onclick='insertChatEmoji("🥳")'>🥳</button><button type="button" onclick='insertChatEmoji("❤️")'>❤️</button><button type="button" onclick='insertChatEmoji("💕")'>💕</button><button type="button" onclick='insertChatEmoji("👍")'>👍</button><button type="button" onclick='insertChatEmoji("👎")'>👎</button><button type="button" onclick='insertChatEmoji("🙏")'>🙏</button><button type="button" onclick='insertChatEmoji("👏")'>👏</button><button type="button" onclick='insertChatEmoji("🔥")'>🔥</button><button type="button" onclick='insertChatEmoji("🎉")'>🎉</button><button type="button" onclick='insertChatEmoji("✨")'>✨</button><button type="button" onclick='insertChatEmoji("💯")'>💯</button></div>
 <button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
 <div class="chat-tools" aria-label="Chat tools">
@@ -623,6 +631,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,currentPartnerId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
 const chatPhotoUrlCache=new Map();
+let replyTarget=null;
 async function getChatPhotoUrl(path){
 const cached=chatPhotoUrlCache.get(path);
 if(cached&&cached.expiresAt>Date.now())return cached.url;
@@ -988,11 +997,14 @@ const who=document.createElement("small");
 who.style.cssText="display:block;font-size:10px;opacity:.7;margin-bottom:4px";
 who.textContent=item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member");
 const body=document.createElement("div");
-if(typeof item.content==="string"&&item.content.startsWith("[[IMAGE:")&&item.content.endsWith("]]")){
-const path=item.content.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
+const parsed=decodeMessageContent(item.content);
+appendReplyQuote(body,parsed.reply);
+if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
+const path=parsed.text.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
-}else body.textContent=item.content;
+}else body.appendChild(document.createTextNode(parsed.text));
 line.append(who,body);
+const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member")));line.appendChild(replyBtn);
 groupBox.appendChild(line);
 }
 groupBox.scrollTop=groupBox.scrollHeight;
@@ -1044,12 +1056,15 @@ for(const item of (data||[])){
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const body=document.createElement("div");
-if(typeof item.content==="string"&&item.content.startsWith("[[IMAGE:")&&item.content.endsWith("]]")){
-const path=item.content.slice(8,-2);
+const parsed=decodeMessageContent(item.content);
+appendReplyQuote(body,parsed.reply);
+if(typeof parsed.text==="string"&&parsed.text.startsWith("[[IMAGE:")&&parsed.text.endsWith("]]")){
+const path=parsed.text.slice(8,-2);
 const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
-}else body.textContent=item.content;
+}else body.appendChild(document.createTextNode(parsed.text));
 line.appendChild(body);
+const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner")));line.appendChild(replyBtn);
 if(item.sender_id===currentUser.id){
 const receipt=document.createElement("small");
 receipt.style.cssText="display:block;text-align:right;font-size:10px;opacity:.8;margin-top:5px";
@@ -1064,6 +1079,29 @@ box.scrollTop=box.scrollHeight;
 finally{loadingMessages=false}
 }
 
+function decodeMessageContent(content){
+let text=String(content||""),reply=null;
+const match=text.match(/^\[\[REPLY:([\s\S]*?)\]\]/);
+if(match){try{reply=JSON.parse(decodeURIComponent(match[1]));text=text.slice(match[0].length);}catch(e){}}
+return {text,reply};
+}
+function setReplyTarget(item,author){
+const parsed=decodeMessageContent(item.content);
+let preview=parsed.text;
+if(preview.startsWith("[[IMAGE:"))preview="📷 Photo";
+replyTarget={id:item.id,author,text:preview.slice(0,180)};
+document.getElementById("replyPreviewText").textContent="Replying to "+author+": "+replyTarget.text;
+document.getElementById("replyPreview").classList.add("active");
+document.getElementById("messageInput").focus();
+}
+function cancelReply(){replyTarget=null;document.getElementById("replyPreview").classList.remove("active");}
+function appendReplyQuote(container,reply){
+if(!reply)return;
+const quote=document.createElement("div");quote.className="msg-quote";
+const who=document.createElement("strong");who.textContent=reply.author||"Message";
+const content=document.createElement("div");content.textContent=reply.text||"";
+quote.append(who,content);container.appendChild(quote);
+}
 function sendQuickMessage(text){
 if(!text||(!activeChatId&&!activeGroupId))return;
 const input=document.getElementById("messageInput");
@@ -1073,8 +1111,9 @@ sendMessage();
 
 async function sendMessage(){
 const input=document.getElementById("messageInput");
-const content=input.value.trim();
+let content=input.value.trim();
 if(!content||(!activeChatId&&!activeGroupId)||!currentUser||sendingMessage)return;
+if(replyTarget)content="[[REPLY:"+encodeURIComponent(JSON.stringify(replyTarget))+"]]"+content;
 
 const roomId=activeChatId;
 const groupId=activeGroupId;
@@ -1088,6 +1127,7 @@ const result=groupId
 if(result.error)throw result.error;
 if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId)){
 input.value="";
+cancelReply();
 await loadMessages();
 }
 }catch(error){chatMsg("Send error: "+error.message)}
