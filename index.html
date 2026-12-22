@@ -307,6 +307,17 @@ if(!currentUser||!searching||activeChatId||checkingMatch)return;
 checkingMatch=true;
 
 try{
+// Re-call the matching RPC while waiting. This refreshes our queue heartbeat,
+// removes abandoned entries on the server, and can match us with a new arrival.
+const {data:matchData,error:matchError}=await db.rpc("find_random_chat");
+if(matchError)throw matchError;
+const match=Array.isArray(matchData)?matchData[0]:matchData;
+if(match&&match.matched&&match.chat_id){
+openChat(match.chat_id);
+return;
+}
+
+// A partner may have created the room in the other request; detect that room too.
 const {data,error}=await db.from("chats")
 .select("id,user1,user2,created_at")
 .or("user1.eq."+currentUser.id+",user2.eq."+currentUser.id)
