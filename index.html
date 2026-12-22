@@ -456,7 +456,7 @@ function setupCallChannel(roomId,isGroup){
 if(callChannel&&callRoomId===roomId)return;
 stopCallChannel();
 callRoomId=roomId;callIsGroup=!!isGroup;
-callChannel=db.channel("call-"+roomId,{config:{broadcast:{self:false}}});
+callChannel=db.channel("call-"+roomId,{config:{private:true,broadcast:{self:false}}});
 callChannel.on("broadcast",{event:"signal"},async({payload})=>{
 if(!payload||payload.from===currentUser?.id||payload.room!==callRoomId)return;
 if(payload.to&&payload.to!==currentUser?.id)return;
