@@ -123,7 +123,7 @@ const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-let currentUser=null,activeChatId=null,activeGroupId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null;
+let currentUser=null,activeChatId=null,activeGroupId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
 let searchStartedAt=null,searching=false,checkingMatch=false;
 let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
 
@@ -134,7 +134,7 @@ function stopTimers(){
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 if(messageTimer){clearInterval(messageTimer);messageTimer=null}
 if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null}
-if(messageTimer){clearInterval(messageTimer);messageTimer=null}
+if(groupMatchTimer){clearInterval(groupMatchTimer);groupMatchTimer=null}
 }
 
 async function signup(){
@@ -222,6 +222,8 @@ document.getElementById("profileInfo").textContent=
 await updatePresence(true);
 presenceTimer=setInterval(()=>updatePresence(true),30000);
 await renderFriends();
+if(friendsTimer)clearInterval(friendsTimer);
+friendsTimer=setInterval(renderFriends,15000);
 }
 
 async function findChat(){
@@ -231,6 +233,7 @@ searching=true;
 searchStartedAt=new Date().toISOString();
 const btn=document.getElementById("findBtn");
 btn.disabled=true;
+document.getElementById("findGroupBtn").disabled=true;
 chatMsg("Searching for a partner...");
 document.getElementById("cancelSearchBtn").classList.remove("hidden");
 
@@ -259,6 +262,7 @@ searching=false;
 if(matchTimer){clearInterval(matchTimer);matchTimer=null;}
 document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("findBtn").disabled=false;
+document.getElementById("findGroupBtn").disabled=false;
 const {error}=await db.rpc("leave_random_queue");
 chatMsg(error?"Could not cancel search: "+error.message:"Search cancelled.");
 }
@@ -290,6 +294,7 @@ searching=false;
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 
 document.getElementById("findBtn").disabled=true;
+document.getElementById("findGroupBtn").disabled=true;
 document.getElementById("cancelSearchBtn").classList.add("hidden");
 document.getElementById("chatBox").classList.remove("hidden");
 document.getElementById("messages").replaceChildren();
@@ -365,6 +370,7 @@ document.getElementById("chatBox").classList.add("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
 document.getElementById("findBtn").disabled=false;
+document.getElementById("findGroupBtn").disabled=false;
 chatMsg("You left the chat. Tap Find Random Chat to meet someone new.");
 
 const {error}=await db.rpc("close_random_chat",{p_chat_id:leavingChatId});
@@ -415,6 +421,7 @@ document.getElementById("chatBox").classList.add("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
 document.getElementById("findBtn").disabled=false;
+document.getElementById("findGroupBtn").disabled=false;
 chatMsg("Your partner left. Tap Find Random Chat to meet someone new.");
 return;
 }
@@ -582,6 +589,7 @@ messageTimer=setInterval(loadMessages,2500);
 
 async function logout(){
 stopTimers();
+if(friendsTimer){clearInterval(friendsTimer);friendsTimer=null;}
 if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null;}
 await updatePresence(false);
 if(searching){await db.rpc("leave_random_queue");}
@@ -601,7 +609,9 @@ document.getElementById("dashboard").classList.add("hidden");
 document.getElementById("authBox").classList.remove("hidden");
 document.getElementById("chatBox").classList.add("hidden");
 document.getElementById("findBtn").disabled=false;
+document.getElementById("findGroupBtn").disabled=false;
 document.getElementById("cancelSearchBtn").classList.add("hidden");
+document.getElementById("cancelGroupBtn").classList.add("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("password").value="";
 msg("Logged out successfully.");
