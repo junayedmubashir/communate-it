@@ -1053,7 +1053,7 @@ document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
 document.getElementById("chatPartnerName").textContent="Anonymous";
 document.getElementById("partnerStatus").textContent="Connected · Random chat";
-document.getElementById("chatRoomNote").textContent="🔒 New messages and photos are end-to-end encrypted. Keep this browser data safe; clearing it may lock encrypted history. Older messages are not retroactively encrypted.";
+document.getElementById("chatRoomNote").textContent=cryptoIdentityReady?"🔒 New messages and photos are end-to-end encrypted. Keep this browser data safe; clearing it may lock encrypted history. Older messages are not retroactively encrypted.":"⚠️ Encryption is not ready on this device. Sending is blocked until your private key is available.";
 document.getElementById("sendBtn").disabled=false;
 
 loadPartnerInfo(chatId);
@@ -1723,7 +1723,7 @@ document.getElementById("chatAddFriendBtn").classList.add("hidden");
 document.getElementById("chatSafetyActions").classList.add("hidden");
 document.getElementById("chatPartnerName").textContent="Random Group";
 document.getElementById("partnerStatus").textContent="4 members · Same age group";
-document.getElementById("chatRoomNote").textContent="🔒 New messages and photos are end-to-end encrypted. Keep this browser data safe; clearing it may lock encrypted history. Older messages are not retroactively encrypted.";
+document.getElementById("chatRoomNote").textContent=cryptoIdentityReady?"🔒 New messages and photos are end-to-end encrypted. Keep this browser data safe; clearing it may lock encrypted history. Older messages are not retroactively encrypted.":"⚠️ Encryption is not ready on this device. Sending is blocked until your private key is available.";
 document.getElementById("sendBtn").disabled=false;
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
