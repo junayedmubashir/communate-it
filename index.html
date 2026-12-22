@@ -809,20 +809,15 @@ document.getElementById("welcome").textContent="Welcome!";
 chatMsg("");
 
 const meta=user.user_metadata||{};
-let {data,error}=await db.from("profiles")
-.select("username,country,age,gender,age_group")
-.eq("id",user.id).maybeSingle();
+let {data,error}=await db.rpc("get_my_profile");
 if(error){document.getElementById("profileInfo").textContent="Profile error: "+error.message;return;}
 if(!data){
-const profile={id:user.id,username:meta.username||user.email.split("@")[0],country:meta.country||"Not set",age:meta.age||null,gender:meta.gender||null,age_group:meta.age_group||null};
-const inserted=await db.from("profiles").insert(profile).select("username,country,age,gender,age_group").single();
+const profile={id:user.id,username:meta.username||"Anonymous",country:meta.country||"Not set",age:meta.age||null,gender:meta.gender||null,age_group:meta.age_group||null};
+const inserted=await db.from("profiles").insert(profile);
 if(inserted.error){document.getElementById("profileInfo").textContent="Profile error: "+inserted.error.message;return;}
-data=inserted.data;
-}
-
-if(error){
-document.getElementById("profileInfo").textContent="Profile error: "+error.message;
-return;
+const refreshed=await db.rpc("get_my_profile");
+if(refreshed.error||!refreshed.data){document.getElementById("profileInfo").textContent="Could not load your profile.";return;}
+data=refreshed.data;
 }
 
 document.getElementById("profileInfo").textContent=
@@ -1334,7 +1329,7 @@ if(friendError){friendsBox.textContent="Could not load friends: "+friendError.me
 const mine=(links||[]).map(x=>x.user_low===currentUser.id?x.user_high:x.user_low);
 if(!mine.length){friendsBox.textContent="No friends yet.";}
 for(const id of mine){
-const {data:profile}=await db.from("profiles").select("username,country,public_code").eq("id",id).maybeSingle();
+const {data:profile}=await db.from("profiles").select("username,public_code").eq("id",id).maybeSingle();
 const row=document.createElement("div");row.style.cssText="padding:7px 0;border-bottom:1px solid #334";
 row.textContent=(profile?.username||"Friend")+(profile?.public_code?" · "+profile.public_code:"");
 friendsBox.appendChild(row);
