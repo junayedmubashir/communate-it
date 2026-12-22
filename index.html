@@ -1062,7 +1062,7 @@ if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="S
 }else body.appendChild(document.createTextNode(parsed.text));
 line.append(who,body);
 const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member")));line.appendChild(replyBtn);
-if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,true));line.appendChild(delBtn);}
+if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete for everyone";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,true));line.appendChild(delBtn);}
 groupBox.appendChild(line);
 }
 groupBox.scrollTop=groupBox.scrollHeight;
@@ -1123,7 +1123,7 @@ if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="S
 }else body.appendChild(document.createTextNode(parsed.text));
 line.appendChild(body);
 const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner")));line.appendChild(replyBtn);
-if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,false));line.appendChild(delBtn);}
+if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete for everyone";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,false));line.appendChild(delBtn);}
 if(item.sender_id===currentUser.id){
 const receipt=document.createElement("small");
 receipt.style.cssText="display:block;text-align:right;font-size:10px;opacity:.8;margin-top:5px";
@@ -1140,7 +1140,7 @@ finally{loadingMessages=false}
 
 async function deleteChatMessage(messageId,isGroup){
 if(!currentUser||!messageId)return;
-if(!window.confirm("Delete this message?"))return;
+if(!window.confirm("Delete this message for everyone? This cannot be undone."))return;
 const roomId=isGroup?activeGroupId:activeChatId;
 if(!roomId)return;
 chatMsg("Deleting message...");
