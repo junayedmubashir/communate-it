@@ -8,38 +8,41 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;padding:20px;background:#0b1020;color:white;
-  font-family:Arial,sans-serif;text-align:center
-}
+body{margin:0;padding:20px;background:#0b1020;color:white;font-family:Arial,sans-serif;text-align:center}
 h1{color:#55e6c1}
-.box{
-  max-width:480px;margin:25px auto;padding:25px;
-  background:#18213a;border-radius:15px
-}
-input,select,button,textarea{
-  width:100%;padding:13px;margin:9px 0;
-  border:0;border-radius:8px;font-size:15px
-}
+.box{max-width:480px;margin:25px auto;padding:25px;background:#18213a;border-radius:15px}
+input,select,button,textarea{width:100%;padding:13px;margin:9px 0;border:0;border-radius:8px;font-size:15px}
 input,select,textarea{background:#0b1020;color:white}
-button{
-  background:#55e6c1;color:#07111e;
-  font-weight:bold;cursor:pointer
-}
+button{background:#55e6c1;color:#07111e;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .hidden{display:none}
 #message{color:#ffd36a}
 #chatMessage{color:#55e6c1}
-#messages{
-  background:#0b1020;border-radius:8px;padding:12px;
-  height:260px;overflow-y:auto;text-align:left
+
+/* Full-screen Messenger-style chat */
+#chatBox{position:fixed;inset:0;z-index:50;background:#101827;display:flex;flex-direction:column;text-align:left;width:100%;height:100dvh;margin:0;padding:0;border-radius:0;max-width:none;overflow:hidden}
+#chatBox.hidden{display:none}
+.chat-header{min-height:76px;padding:14px 20px;background:#172338;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #2a3850}
+.chat-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.chat-avatar{width:44px;height:44px;border-radius:50%;background:#55e6c1;color:#07111e;display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
+.chat-partner{font-weight:700;font-size:16px}
+.chat-status{font-size:12px;color:#8ea3bd;margin-top:4px}
+#exitChatBtn{width:auto;margin:0;padding:10px 16px;background:#293950;color:#fff;border:1px solid #40516b;border-radius:22px;white-space:nowrap}
+#messages{flex:1;min-height:0;height:auto;overflow-y:auto;text-align:left;background:radial-gradient(ellipse at top,#1a2940 0%,#101827 65%);padding:22px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:10px}
+.msg{width:fit-content;max-width:min(72%,560px);background:#293950;color:#f4f7fb;padding:12px 16px;margin:0;border-radius:18px 18px 18px 5px;overflow-wrap:anywhere;line-height:1.45;box-shadow:0 3px 12px #0002}
+.msg.mine{align-self:flex-end;background:linear-gradient(135deg,#168b78,#116a68);color:white;border-radius:18px 18px 5px 18px}
+.chat-compose{display:flex;align-items:flex-end;gap:10px;padding:14px max(14px,calc((100% - 850px)/2));background:#172338;border-top:1px solid #2a3850}
+#messageInput{flex:1;min-width:0;resize:none;margin:0;max-height:120px;background:#25344b;border:1px solid #3a4b64;border-radius:20px;padding:13px 16px}
+#sendBtn{width:auto;min-width:86px;margin:0;border-radius:22px;padding:13px 18px}
+.chat-note{padding:8px 18px;background:#172338;color:#55e6c1;text-align:center;font-size:13px}
+@media(max-width:600px){
+.chat-header{min-height:66px;padding:10px 12px}
+#exitChatBtn{padding:9px 12px;font-size:13px}
+#messages{padding:16px 12px}
+.msg{max-width:84%;font-size:14px}
+.chat-compose{padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:7px}
+#sendBtn{min-width:66px;padding:12px 13px}
 }
-.msg{
-  background:#253653;padding:9px;margin:7px 0;
-  border-radius:8px;overflow-wrap:anywhere
-}
-.mine{background:#176b59}
-small{color:#b8c5d9}
 </style>
 </head>
 <body>
@@ -48,380 +51,339 @@ small{color:#b8c5d9}
 <p>Meet people. Make connections.</p>
 
 <div class="box" id="authBox">
-  <h2>Create Account / Login</h2>
+<h2>Create Account / Login</h2>
+<input id="username" placeholder="Username">
+<input id="country" placeholder="Country">
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
 
-  <input id="username" placeholder="Username">
-  <input id="country" placeholder="Country">
-  <input id="email" type="email" placeholder="Email">
-  <input id="password" type="password" placeholder="Password">
+<select id="age_group">
+<option value="">Select Age Group</option>
+<option value="teen">Teen (13–17)</option>
+<option value="adult">Adult (18+)</option>
+</select>
 
-  <select id="age_group">
-    <option value="">Select Age Group</option>
-    <option value="teen">Teen (13–17)</option>
-    <option value="adult">Adult (18+)</option>
-  </select>
+<select id="gender">
+<option value="">Select Gender</option>
+<option value="male">Male</option>
+<option value="female">Female</option>
+</select>
 
-  <select id="gender">
-    <option value="">Select Gender</option>
-    <option value="male">Male</option>
-    <option value="female">Female</option>
-  </select>
-
-  <button id="signupBtn" onclick="signup()">Create Account</button>
-  <button id="loginBtn" onclick="login()">Login</button>
-  <p id="message"></p>
+<button id="signupBtn" onclick="signup()">Create Account</button>
+<button id="loginBtn" onclick="login()">Login</button>
+<p id="message"></p>
 </div>
 
 <div class="box hidden" id="dashboard">
-  <h2>Welcome to Communate it!</h2>
-  <p id="welcome"></p>
-  <p id="profileInfo"></p>
+<h2>Welcome to Communate it!</h2>
+<p id="welcome"></p>
+<p id="profileInfo"></p>
+<button id="findBtn" onclick="findChat()">Find Random Chat</button>
+<p id="chatMessage"></p>
 
-  <button id="findBtn" onclick="findChat()">Find Random Chat</button>
-  <p id="chatMessage"></p>
+<div id="chatBox" class="hidden">
+<div class="chat-header">
+<div class="chat-brand">
+<div class="chat-avatar">C</div>
+<div>
+<div class="chat-partner">Communate partner</div>
+<div class="chat-status" id="partnerStatus">Connected · Random chat</div>
+</div>
+</div>
+<button id="exitChatBtn" onclick="exitChat()">← Exit chat</button>
+</div>
 
-  <div id="chatBox" class="hidden">
-    <h3>Chat Room</h3>
-    <div id="messages"></div>
-    <textarea id="messageInput" rows="2"
-      placeholder="Write your message..."></textarea>
-    <button id="sendBtn" onclick="sendMessage()">Send Message</button>
-  </div>
+<div class="chat-note" id="chatRoomNote">You are connected. Say hello!</div>
+<div id="messages"></div>
 
-  <button onclick="logout()">Logout</button>
+<div class="chat-compose">
+<textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)"></textarea>
+<button id="sendBtn" onclick="sendMessage()">Send</button>
+</div>
+</div>
+
+<button onclick="logout()">Logout</button>
 </div>
 
 <script>
-const SUPABASE_URL = "https://xaxlainolsqselumiudj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
+const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
+const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser=null,activeChatId=null,matchTimer=null,messageTimer=null;
+let searchStartedAt=null,searching=false,checkingMatch=false;
+let loadingMessages=false,sendingMessage=false;
 
-let currentUser = null;
-let activeChatId = null;
-let matchTimer = null;
-let messageTimer = null;
-let searchStartedAt = null;
-let searching = false;
-let checkingMatch = false;
-let loadingMessages = false;
-let sendingMessage = false;
-
-function msg(text){
-  document.getElementById("message").textContent = text;
-}
-
-function chatMsg(text){
-  document.getElementById("chatMessage").textContent = text;
-}
+function msg(text){document.getElementById("message").textContent=text}
+function chatMsg(text){document.getElementById("chatMessage").textContent=text}
 
 function stopTimers(){
-  if(matchTimer){
-    clearInterval(matchTimer);
-    matchTimer = null;
-  }
-  if(messageTimer){
-    clearInterval(messageTimer);
-    messageTimer = null;
-  }
+if(matchTimer){clearInterval(matchTimer);matchTimer=null}
+if(messageTimer){clearInterval(messageTimer);messageTimer=null}
 }
 
 async function signup(){
-  const username = document.getElementById("username").value.trim();
-  const country = document.getElementById("country").value.trim();
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const age_group = document.getElementById("age_group").value;
-  const gender = document.getElementById("gender").value;
+const username=document.getElementById("username").value.trim();
+const country=document.getElementById("country").value.trim();
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+const age_group=document.getElementById("age_group").value;
+const gender=document.getElementById("gender").value;
 
-  if(!username || !country || !email || !password || !age_group || !gender){
-    msg("Please fill in all fields.");
-    return;
-  }
+if(!username||!country||!email||!password||!age_group||!gender){
+msg("Please fill in all fields.");return;
+}
+if(password.length<6){msg("Password must be at least 6 characters.");return}
 
-  if(password.length < 6){
-    msg("Password must be at least 6 characters.");
-    return;
-  }
+document.getElementById("signupBtn").disabled=true;
+msg("Creating account...");
 
-  document.getElementById("signupBtn").disabled = true;
-  msg("Creating account...");
-
-  try{
-    const {data,error} = await db.auth.signUp({
-      email,
-      password,
-      options:{
-        data:{username,country,age_group,gender}
-      }
-    });
-
-    if(error) throw error;
-
-    if(!data.session){
-      msg("Account created. Confirm your email, then login.");
-      return;
-    }
-
-    await showDashboard(data.user);
-  }catch(error){
-    msg(error.message);
-  }finally{
-    document.getElementById("signupBtn").disabled = false;
-  }
+try{
+const {data,error}=await db.auth.signUp({
+email,password,
+options:{data:{username,country,age_group,gender}}
+});
+if(error)throw error;
+if(!data.session){msg("Account created. Confirm your email, then login.");return}
+await showDashboard(data.user);
+}catch(error){msg(error.message)}
+finally{document.getElementById("signupBtn").disabled=false}
 }
 
 async function login(){
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+if(!email||!password){msg("Enter email and password.");return}
 
-  if(!email || !password){
-    msg("Enter email and password.");
-    return;
-  }
+document.getElementById("loginBtn").disabled=true;
+msg("Logging in...");
 
-  document.getElementById("loginBtn").disabled = true;
-  msg("Logging in...");
-
-  try{
-    const {data,error} = await db.auth.signInWithPassword({
-      email,password
-    });
-
-    if(error) throw error;
-    await showDashboard(data.user);
-  }catch(error){
-    msg(error.message);
-  }finally{
-    document.getElementById("loginBtn").disabled = false;
-  }
+try{
+const {data,error}=await db.auth.signInWithPassword({email,password});
+if(error)throw error;
+await showDashboard(data.user);
+}catch(error){msg(error.message)}
+finally{document.getElementById("loginBtn").disabled=false}
 }
 
 async function showDashboard(user){
-  currentUser = user;
-  stopTimers();
-  activeChatId = null;
-  searching = false;
-  searchStartedAt = null;
+currentUser=user;
+stopTimers();
+activeChatId=null;
+searching=false;
+searchStartedAt=null;
 
-  document.getElementById("authBox").classList.add("hidden");
-  document.getElementById("dashboard").classList.remove("hidden");
-  document.getElementById("chatBox").classList.add("hidden");
-  document.getElementById("findBtn").disabled = false;
-  document.getElementById("welcome").textContent = "Logged in as " + user.email;
-  chatMsg("");
+document.getElementById("authBox").classList.add("hidden");
+document.getElementById("dashboard").classList.remove("hidden");
+document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("findBtn").disabled=false;
+document.getElementById("welcome").textContent="Logged in as "+user.email;
+chatMsg("");
 
-  const meta = user.user_metadata || {};
+const meta=user.user_metadata||{};
+const profile={
+id:user.id,
+username:meta.username||user.email.split("@")[0],
+country:meta.country||"Not set",
+age:null,
+gender:meta.gender||null,
+age_group:meta.age_group||null
+};
 
-  const profile = {
-    id:user.id,
-    username:meta.username || user.email.split("@")[0],
-    country:meta.country || "Not set",
-    age:null,
-    gender:meta.gender || null,
-    age_group:meta.age_group || null
-  };
+const {data,error}=await db.from("profiles")
+.upsert(profile,{onConflict:"id"})
+.select("username,country,gender,age_group").single();
 
-  const {data,error} = await db
-    .from("profiles")
-    .upsert(profile,{onConflict:"id"})
-    .select("username,country,gender,age_group")
-    .single();
+if(error){
+document.getElementById("profileInfo").textContent="Profile error: "+error.message;
+return;
+}
 
-  if(error){
-    document.getElementById("profileInfo").textContent =
-      "Profile error: " + error.message;
-    return;
-  }
-
-  document.getElementById("profileInfo").textContent =
-    "Username: " + data.username +
-    " | Country: " + data.country +
-    " | Gender: " + data.gender +
-    " | Group: " + data.age_group;
+document.getElementById("profileInfo").textContent=
+"Username: "+data.username+" | Country: "+data.country+
+" | Gender: "+data.gender+" | Group: "+data.age_group;
 }
 
 async function findChat(){
-  if(!currentUser || searching || activeChatId) return;
+if(!currentUser||searching||activeChatId)return;
 
-  searching = true;
-  searchStartedAt = new Date().toISOString();
+searching=true;
+searchStartedAt=new Date().toISOString();
+const btn=document.getElementById("findBtn");
+btn.disabled=true;
+chatMsg("Searching for a partner...");
 
-  const btn = document.getElementById("findBtn");
-  btn.disabled = true;
-  chatMsg("Searching for a partner...");
+try{
+const {data,error}=await db.rpc("find_random_chat");
+if(error)throw error;
+const result=Array.isArray(data)?data[0]:data;
 
-  try{
-    const {data,error} = await db.rpc("find_random_chat");
+if(result&&result.matched&&result.chat_id){
+openChat(result.chat_id);return;
+}
 
-    if(error) throw error;
-
-    const result = Array.isArray(data) ? data[0] : data;
-
-    if(result && result.matched && result.chat_id){
-      openChat(result.chat_id);
-      return;
-    }
-
-    chatMsg("Waiting for an opposite-gender partner in your age group...");
-    matchTimer = setInterval(checkForMatch,2000);
-  }catch(error){
-    chatMsg("Matching error: " + error.message);
-    searching = false;
-    btn.disabled = false;
-  }
+chatMsg("Waiting for an opposite-gender partner in your age group...");
+matchTimer=setInterval(checkForMatch,2000);
+}catch(error){
+chatMsg("Matching error: "+error.message);
+searching=false;
+btn.disabled=false;
+}
 }
 
 async function checkForMatch(){
-  if(!currentUser || !searching || activeChatId || checkingMatch) return;
+if(!currentUser||!searching||activeChatId||checkingMatch)return;
+checkingMatch=true;
 
-  checkingMatch = true;
+try{
+const {data,error}=await db.from("chats")
+.select("id,user1,user2,created_at")
+.or("user1.eq."+currentUser.id+",user2.eq."+currentUser.id)
+.eq("status","matched")
+.gt("created_at",searchStartedAt)
+.order("created_at",{ascending:false}).limit(1);
 
-  try{
-    const {data,error} = await db
-      .from("chats")
-      .select("id,user1,user2,created_at")
-      .or("user1.eq." + currentUser.id + ",user2.eq." + currentUser.id)
-      .eq("status","matched")
-      .gt("created_at",searchStartedAt)
-      .order("created_at",{ascending:false})
-      .limit(1);
-
-    if(error) throw error;
-
-    if(data && data.length > 0){
-      openChat(data[0].id);
-    }
-  }catch(error){
-    chatMsg("Match check error: " + error.message);
-  }finally{
-    checkingMatch = false;
-  }
+if(error)throw error;
+if(data&&data.length>0)openChat(data[0].id);
+}catch(error){chatMsg("Match check error: "+error.message)}
+finally{checkingMatch=false}
 }
 
 function openChat(chatId){
-  if(activeChatId) return;
+if(activeChatId)return;
+activeChatId=chatId;
+searching=false;
 
-  activeChatId = chatId;
-  searching = false;
+if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 
-  if(matchTimer){
-    clearInterval(matchTimer);
-    matchTimer = null;
-  }
+document.getElementById("findBtn").disabled=true;
+document.getElementById("chatBox").classList.remove("hidden");
+document.getElementById("messages").replaceChildren();
+document.getElementById("messageInput").value="";
+document.getElementById("partnerStatus").textContent="Connected · Random chat";
+document.getElementById("chatRoomNote").textContent="You are connected. Say hello!";
+document.getElementById("sendBtn").disabled=false;
 
-  chatMsg("Match found! You can now chat.");
-  document.getElementById("findBtn").disabled = true;
-  document.getElementById("chatBox").classList.remove("hidden");
+loadMessages();
+if(messageTimer)clearInterval(messageTimer);
+messageTimer=setInterval(loadMessages,2500);
+}
 
-  loadMessages();
+function handleMessageKey(event){
+if(event.key==="Enter"&&!event.shiftKey){
+event.preventDefault();
+sendMessage();
+}
+}
 
-  if(messageTimer) clearInterval(messageTimer);
-  messageTimer = setInterval(loadMessages,2500);
+async function exitChat(){
+if(!activeChatId)return;
+const leavingChatId=activeChatId;
+stopTimers();
+activeChatId=null;
+
+document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("messages").replaceChildren();
+document.getElementById("messageInput").value="";
+document.getElementById("findBtn").disabled=false;
+chatMsg("You left the chat. Tap Find Random Chat to meet someone new.");
+
+const {error}=await db.from("chats")
+.update({status:"closed"}).eq("id",leavingChatId);
+
+if(error)chatMsg("You left the room. Room status update: "+error.message);
 }
 
 async function loadMessages(){
-  if(!activeChatId || loadingMessages) return;
+if(!activeChatId||loadingMessages)return;
+loadingMessages=true;
+const roomId=activeChatId;
 
-  loadingMessages = true;
+try{
+const {data:room,error:roomError}=await db.from("chats")
+.select("status").eq("id",roomId).single();
+if(roomError)throw roomError;
 
-  try{
-    const {data,error} = await db
-      .from("messages")
-      .select("id,sender_id,content,created_at")
-      .eq("chat_id",activeChatId)
-      .order("created_at",{ascending:true});
+if(room.status!=="matched"){
+stopTimers();
+document.getElementById("partnerStatus").textContent="Partner disconnected";
+document.getElementById("chatRoomNote").textContent="Your partner left this chat.";
+document.getElementById("sendBtn").disabled=true;
+return;
+}
 
-    if(error) throw error;
+document.getElementById("sendBtn").disabled=false;
 
-    const box = document.getElementById("messages");
-    box.replaceChildren();
+const {data,error}=await db.from("messages")
+.select("id,sender_id,content,created_at")
+.eq("chat_id",roomId).order("created_at",{ascending:true});
+if(error)throw error;
+if(activeChatId!==roomId)return;
 
-    (data || []).forEach(item => {
-      const line = document.createElement("div");
-      line.className = "msg";
+const box=document.getElementById("messages");
+box.replaceChildren();
 
-      if(item.sender_id === currentUser.id){
-        line.classList.add("mine");
-      }
+(data||[]).forEach(item=>{
+const line=document.createElement("div");
+line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
+line.textContent=item.content;
+box.appendChild(line);
+});
 
-      line.textContent =
-        (item.sender_id === currentUser.id ? "You: " : "Partner: ") +
-        item.content;
-
-      box.appendChild(line);
-    });
-
-    box.scrollTop = box.scrollHeight;
-  }catch(error){
-    chatMsg("Message loading error: " + error.message);
-  }finally{
-    loadingMessages = false;
-  }
+box.scrollTop=box.scrollHeight;
+}catch(error){chatMsg("Message loading error: "+error.message)}
+finally{loadingMessages=false}
 }
 
 async function sendMessage(){
-  const input = document.getElementById("messageInput");
-  const content = input.value.trim();
+const input=document.getElementById("messageInput");
+const content=input.value.trim();
+if(!content||!activeChatId||!currentUser||sendingMessage)return;
 
-  if(!content || !activeChatId || !currentUser || sendingMessage) return;
+const roomId=activeChatId;
+sendingMessage=true;
+document.getElementById("sendBtn").disabled=true;
 
-  sendingMessage = true;
-  document.getElementById("sendBtn").disabled = true;
-
-  try{
-    const {error} = await db.from("messages").insert({
-      chat_id:activeChatId,
-      sender_id:currentUser.id,
-      content:content
-    });
-
-    if(error) throw error;
-
-    input.value = "";
-    await loadMessages();
-  }catch(error){
-    chatMsg("Send error: " + error.message);
-  }finally{
-    sendingMessage = false;
-    document.getElementById("sendBtn").disabled = false;
-  }
+try{
+const {error}=await db.from("messages").insert({
+chat_id:roomId,sender_id:currentUser.id,content
+});
+if(error)throw error;
+if(activeChatId===roomId){
+input.value="";
+await loadMessages();
+}
+}catch(error){chatMsg("Send error: "+error.message)}
+finally{
+sendingMessage=false;
+if(activeChatId===roomId)document.getElementById("sendBtn").disabled=false;
+}
 }
 
 async function logout(){
-  stopTimers();
+stopTimers();
+await db.auth.signOut();
 
-  await db.auth.signOut();
+currentUser=null;
+activeChatId=null;
+searching=false;
+searchStartedAt=null;
 
-  currentUser = null;
-  activeChatId = null;
-  searching = false;
-  searchStartedAt = null;
-
-  document.getElementById("dashboard").classList.add("hidden");
-  document.getElementById("authBox").classList.remove("hidden");
-  document.getElementById("chatBox").classList.add("hidden");
-  document.getElementById("findBtn").disabled = false;
-  document.getElementById("messages").replaceChildren();
-  document.getElementById("password").value = "";
-
-  msg("Logged out successfully.");
-  chatMsg("");
+document.getElementById("dashboard").classList.add("hidden");
+document.getElementById("authBox").classList.remove("hidden");
+document.getElementById("chatBox").classList.add("hidden");
+document.getElementById("findBtn").disabled=false;
+document.getElementById("messages").replaceChildren();
+document.getElementById("password").value="";
+msg("Logged out successfully.");
+chatMsg("");
 }
 
 async function start(){
-  const {data,error} = await db.auth.getSession();
-
-  if(error){
-    msg(error.message);
-    return;
-  }
-
-  if(data.session){
-    await showDashboard(data.session.user);
-  }
+const {data,error}=await db.auth.getSession();
+if(error){msg(error.message);return}
+if(data.session)await showDashboard(data.session.user);
 }
-
 start();
 </script>
 </body>
