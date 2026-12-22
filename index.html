@@ -250,6 +250,9 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 .emoji-picker button{width:42px;height:42px;margin:0;padding:0;border-radius:9px;background:#243a56;color:white;font-size:23px;box-shadow:none}
 .emoji-picker button:hover{background:#355575}
 @media(max-width:600px){.emoji-toggle{flex-basis:42px;width:42px;min-width:42px;height:46px}.emoji-picker{left:8px;grid-template-columns:repeat(5,40px);padding:8px}.emoji-picker button{width:40px;height:40px}}
+
+.typing-indicator{font-size:11px;color:#62e8c5;margin-top:3px;font-style:italic;letter-spacing:.2px;min-height:14px}
+.typing-indicator.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -335,6 +338,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div>
 <div class="chat-partner" id="chatPartnerName">Anonymous</div>
 <div class="chat-status" id="partnerStatus">Connected · Random chat</div>
+<div class="typing-indicator hidden" id="typingIndicator">Typing...</div>
 </div>
 </div>
 <div style="display:flex;gap:8px;align-items:center"><button id="chatFriendsToggle" onclick="toggleChatFriends()" style="width:auto;margin:0;padding:9px 12px;background:#8b7cf6;color:white">👥 Friends</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
@@ -374,7 +378,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div id="emojiPicker" class="emoji-picker hidden" aria-label="Choose an emoji"><button type="button" onclick='insertChatEmoji("😀")'>😀</button><button type="button" onclick='insertChatEmoji("😂")'>😂</button><button type="button" onclick='insertChatEmoji("🥰")'>🥰</button><button type="button" onclick='insertChatEmoji("😍")'>😍</button><button type="button" onclick='insertChatEmoji("😉")'>😉</button><button type="button" onclick='insertChatEmoji("😊")'>😊</button><button type="button" onclick='insertChatEmoji("😎")'>😎</button><button type="button" onclick='insertChatEmoji("😭")'>😭</button><button type="button" onclick='insertChatEmoji("😡")'>😡</button><button type="button" onclick='insertChatEmoji("🥳")'>🥳</button><button type="button" onclick='insertChatEmoji("❤️")'>❤️</button><button type="button" onclick='insertChatEmoji("💕")'>💕</button><button type="button" onclick='insertChatEmoji("👍")'>👍</button><button type="button" onclick='insertChatEmoji("👎")'>👎</button><button type="button" onclick='insertChatEmoji("🙏")'>🙏</button><button type="button" onclick='insertChatEmoji("👏")'>👏</button><button type="button" onclick='insertChatEmoji("🔥")'>🔥</button><button type="button" onclick='insertChatEmoji("🎉")'>🎉</button><button type="button" onclick='insertChatEmoji("✨")'>✨</button><button type="button" onclick='insertChatEmoji("💯")'>💯</button></div>
 <div class="chat-compose">
 <button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
-<textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)"></textarea>
+<textarea id="messageInput" rows="1" placeholder="Write a message..." onkeydown="handleMessageKey(event)" oninput="notifyTyping()"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
 </div>
@@ -402,12 +406,51 @@ const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,currentPartnerId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
+let typingChannel=null,typingHideTimer=null,lastTypingSentAt=0;
 let searchStartedAt=null,searching=false,checkingMatch=false;
 let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
 
 function msg(text){document.getElementById("message").textContent=text}
 function chatMsg(text){document.getElementById("chatMessage").textContent=text}
 
+function stopTypingChannel(){
+if(typingHideTimer){clearTimeout(typingHideTimer);typingHideTimer=null;}
+if(typingChannel){typingChannel.unsubscribe();typingChannel=null;}
+const indicator=document.getElementById("typingIndicator");
+if(indicator)indicator.classList.add("hidden");
+}
+function startTypingChannel(roomId,isGroup){
+stopTypingChannel();
+const topic=(isGroup?"group-typing-":"chat-typing-")+roomId;
+typingChannel=db.channel(topic,{config:{broadcast:{self:false}}});
+typingChannel.on("broadcast",{event:"typing"},({payload})=>{
+if(!payload||payload.user_id===currentUser?.id)return;
+const indicator=document.getElementById("typingIndicator");
+if(!indicator)return;
+if(payload.typing){
+indicator.textContent=isGroup?"Someone is typing...":"Typing...";
+indicator.classList.remove("hidden");
+if(typingHideTimer)clearTimeout(typingHideTimer);
+typingHideTimer=setTimeout(()=>indicator.classList.add("hidden"),2200);
+}else{
+indicator.classList.add("hidden");
+if(typingHideTimer){clearTimeout(typingHideTimer);typingHideTimer=null;}
+}
+});
+typingChannel.subscribe();
+}
+function notifyTyping(){
+if(!typingChannel||!currentUser)return;
+const now=Date.now();
+if(now-lastTypingSentAt>800){
+lastTypingSentAt=now;
+typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:currentUser.id,typing:true}});
+}
+if(typingHideTimer)clearTimeout(typingHideTimer);
+typingHideTimer=setTimeout(()=>{
+if(typingChannel&&currentUser)typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:currentUser.id,typing:false}});
+},1500);
+}
 function stopTimers(){
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 if(messageTimer){clearInterval(messageTimer);messageTimer=null}
@@ -567,6 +610,7 @@ if(activeChatId||activeGroupId)return;
 activeGroupId=null;
 currentPartnerUsername=null;
 activeChatId=chatId;
+startTypingChannel(chatId,false);
 searching=false;
 const addFriendBtn=document.getElementById("chatAddFriendBtn");
 addFriendBtn.classList.remove("hidden");
@@ -941,6 +985,7 @@ chatMsg(error?"Could not cancel group search: "+error.message:"Group search canc
 
 async function openGroupChat(roomId){
 activeChatId=null;activeGroupId=roomId;searching=false;groupSearching=false;
+startTypingChannel(roomId,true);
 if(matchTimer){clearInterval(matchTimer);matchTimer=null;}
 if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null;}
 document.getElementById("findBtn").disabled=true;
