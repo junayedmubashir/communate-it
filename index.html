@@ -609,6 +609,15 @@ const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,currentPartnerId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
+const chatPhotoUrlCache=new Map();
+async function getChatPhotoUrl(path){
+const cached=chatPhotoUrlCache.get(path);
+if(cached&&cached.expiresAt>Date.now())return cached.url;
+const {data,error}=await db.storage.from("chat-media").createSignedUrl(path,3600);
+if(error||!data?.signedUrl)return null;
+chatPhotoUrlCache.set(path,{url:data.signedUrl,expiresAt:Date.now()+55*60*1000});
+return data.signedUrl;
+}
 let typingChannel=null,typingPeerTimer=null,typingSendTimer=null,lastTypingSentAt=0;
 let searchStartedAt=null,searching=false,checkingMatch=false;
 let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
@@ -967,8 +976,8 @@ who.style.cssText="display:block;font-size:10px;opacity:.7;margin-bottom:4px";
 who.textContent=item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member");
 const body=document.createElement("div");
 if(typeof item.content==="string"&&item.content.startsWith("[[IMAGE:")&&item.content.endsWith("]]")){
-const path=item.content.slice(8,-2);const {data:photo}=await db.storage.from("chat-media").createSignedUrl(path,3600);
-if(photo?.signedUrl){const img=document.createElement("img");img.src=photo.signedUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
+const path=item.content.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
+if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.textContent=item.content;
 line.append(who,body);
 groupBox.appendChild(line);
@@ -1024,8 +1033,8 @@ line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const body=document.createElement("div");
 if(typeof item.content==="string"&&item.content.startsWith("[[IMAGE:")&&item.content.endsWith("]]")){
 const path=item.content.slice(8,-2);
-const {data:photo}=await db.storage.from("chat-media").createSignedUrl(path,3600);
-if(photo?.signedUrl){const img=document.createElement("img");img.src=photo.signedUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
+const photoUrl=await getChatPhotoUrl(path);
+if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.textContent=item.content;
 line.appendChild(body);
 if(item.sender_id===currentUser.id){
