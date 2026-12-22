@@ -1061,7 +1061,7 @@ const path=parsed.text.slice(8,-2);const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.appendChild(document.createTextNode(parsed.text));
 line.append(who,body);
-const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member")));line.appendChild(replyBtn);
+const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩";replyBtn.title="Reply";replyBtn.setAttribute("aria-label","Reply");replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member")));line.appendChild(replyBtn);
 if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete for everyone";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,true));line.appendChild(delBtn);}
 groupBox.appendChild(line);
 }
@@ -1122,7 +1122,7 @@ const photoUrl=await getChatPhotoUrl(path);
 if(photoUrl){const img=document.createElement("img");img.src=photoUrl;img.alt="Shared photo";img.loading="lazy";img.style.cssText="display:block;max-width:min(100%,420px);max-height:420px;border-radius:12px;object-fit:contain";body.appendChild(img);}else body.textContent="Photo unavailable.";
 }else body.appendChild(document.createTextNode(parsed.text));
 line.appendChild(body);
-const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩ Reply";replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner")));line.appendChild(replyBtn);
+const replyBtn=document.createElement("button");replyBtn.type="button";replyBtn.className="msg-reply-btn";replyBtn.textContent="↩";replyBtn.title="Reply";replyBtn.setAttribute("aria-label","Reply");replyBtn.addEventListener("click",()=>setReplyTarget(item,item.sender_id===currentUser.id?"You":(currentPartnerUsername||"Partner")));line.appendChild(replyBtn);
 if(item.sender_id===currentUser.id){const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="msg-delete-btn";delBtn.textContent="Delete for everyone";delBtn.addEventListener("click",()=>deleteChatMessage(item.id,false));line.appendChild(delBtn);}
 if(item.sender_id===currentUser.id){
 const receipt=document.createElement("small");
