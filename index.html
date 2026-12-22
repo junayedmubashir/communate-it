@@ -319,7 +319,7 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div class="box" id="authBox">
 <h2>Join Communate it</h2>
 <p>Enter a username, your age and gender to continue.</p>
-<input id="username" placeholder="Choose any username (up to 30 characters)" maxlength="30" autocomplete="nickname">
+<input id="username" placeholder="Choose any username" autocomplete="nickname">
 <input id="age" type="number" min="13" max="100" placeholder="Your age">
 <select id="gender">
 <option value="">Select Gender</option>
@@ -700,7 +700,7 @@ async function enterAsGuest(){
 const username=document.getElementById("username").value.trim();
 const age=Number(document.getElementById("age").value);
 const gender=document.getElementById("gender").value;
-if(!username||username.length>30){msg("Enter a username using up to 30 characters.");return;}
+if(!username){msg("Please enter a username.");return;}
 if(!Number.isInteger(age)||age<13||age>100){msg("You must enter an age from 13 to 100.");return;}
 if(!gender){msg("Please select your gender.");return;}
 const age_group=age<18?"teen":"adult";
