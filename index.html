@@ -1442,14 +1442,18 @@ async function encryptChatContent(plainText,roomId,isGroup){
  const keys=await getRemoteCryptoKeys(recipientIds);
  const missing=recipientIds.filter(id=>!keys[id]);
  if(missing.length)throw new Error("Encryption is not ready for every chat member yet. Ask them to open Communate it once, then try again. No unencrypted message was sent.");
- const recipients={};
+ const contentKeyRaw=crypto.getRandomValues(new Uint8Array(32));
+ const contentKey=await crypto.subtle.importKey("raw",contentKeyRaw,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+ const contentIv=crypto.getRandomValues(new Uint8Array(12));
+ const encryptedData=await crypto.subtle.encrypt({name:"AES-GCM",iv:contentIv},contentKey,new TextEncoder().encode(plainText));
+ const wrappedKeys={};
  for(const recipientId of recipientIds){
-  const key=await deriveConversationKey(local.privateKey,keys[recipientId].public_key,roomId,currentUser.id,recipientId);
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(plainText));
-  recipients[recipientId]={iv:bytesToB64(iv),data:bytesToB64(encrypted)};
+  const sharedKey=await deriveConversationKey(local.privateKey,keys[recipientId].public_key,roomId,currentUser.id,recipientId);
+  const keyIv=crypto.getRandomValues(new Uint8Array(12));
+  const wrapped=await crypto.subtle.encrypt({name:"AES-GCM",iv:keyIv},sharedKey,contentKeyRaw);
+  wrappedKeys[recipientId]={iv:bytesToB64(keyIv),key:bytesToB64(wrapped)};
  }
- return "[[E2EE1:"+JSON.stringify({v:1,room:roomId,sender:currentUser.id,recipients})+"]]";
+ return "[[E2EE1:"+JSON.stringify({v:1,room:roomId,sender:currentUser.id,iv:bytesToB64(contentIv),data:bytesToB64(encryptedData),keys:wrappedKeys})+"]]";
 }
 async function decryptChatContent(storedContent,roomId,senderId){
  const raw=String(storedContent||"");
@@ -1457,14 +1461,16 @@ async function decryptChatContent(storedContent,roomId,senderId){
  try{
   const envelope=JSON.parse(raw.slice(8,-2));
   if(envelope.v!==1||envelope.room!==roomId||envelope.sender!==senderId)throw new Error("Message context mismatch.");
-  const packet=envelope.recipients?.[currentUser.id];
+  const packet=envelope.keys?.[currentUser.id];
   if(!packet)throw new Error("No key envelope exists for this account.");
   const local=await cryptoStoreGet(currentUser.id);
   if(!local?.privateKey)throw new Error("Private key is missing on this device.");
   const keys=await getRemoteCryptoKeys([senderId]);
   if(!keys[senderId])throw new Error("Sender's public key is unavailable.");
-  const key=await deriveConversationKey(local.privateKey,keys[senderId].public_key,roomId,senderId,currentUser.id);
-  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(packet.iv)},key,b64ToBytes(packet.data));
+  const sharedKey=await deriveConversationKey(local.privateKey,keys[senderId].public_key,roomId,senderId,currentUser.id);
+  const rawContentKey=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(packet.iv)},sharedKey,b64ToBytes(packet.key));
+  const contentKey=await crypto.subtle.importKey("raw",rawContentKey,{name:"AES-GCM"},false,["decrypt"]);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.iv)},contentKey,b64ToBytes(envelope.data));
   return new TextDecoder().decode(plain);
  }catch(error){
   console.warn("E2EE message could not be decrypted:",error);
