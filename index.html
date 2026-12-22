@@ -539,12 +539,20 @@ if(!p.candidate)return;const pc=callPeers.get(p.from);
 if(pc&&pc.remoteDescription){try{await pc.addIceCandidate(p.candidate);}catch(e){console.warn(e);}}
 else{const queued=callPendingIce.get(p.from)||[];queued.push(p.candidate);callPendingIce.set(p.from,queued);}return;
 }
-if(p.type==="decline"||p.type==="end"){
+if(p.type==="decline"){
 removeCallPeer(p.from);
-if(!callIsGroup||p.type==="end"&&p.to==="all"){
-document.getElementById("callStatus").textContent=p.type==="decline"?"Call declined.":"Call ended.";
-if(!callPeers.size)await endChatCall(false);
-}else if(!callPeers.size&&callLocalStream&&callInviterId===p.from){document.getElementById("callStatus").textContent="Waiting for group members...";}
+document.getElementById("callStatus").textContent="A participant declined the call.";
+if(!callIsGroup&&!callPeers.size)await endChatCall(false);
+return;
+}
+if(p.type==="end"){
+if(p.all||!callIsGroup){
+document.getElementById("callStatus").textContent="Call ended.";
+await endChatCall(false);
+}else{
+removeCallPeer(p.from);
+if(!callPeers.size&&callLocalStream)document.getElementById("callStatus").textContent="Waiting for group members...";
+}
 }
 }
 async function acceptChatCall(){
@@ -564,7 +572,7 @@ const btn=document.querySelector("#activeCallActions button");if(btn)btn.textCon
 }
 function toggleCallCamera(){if(!callLocalStream)return;callCameraOff=!callCameraOff;callLocalStream.getVideoTracks().forEach(t=>t.enabled=!callCameraOff);}
 async function endChatCall(send=true){
-if(send&&callChannel)await sendCallSignal("end",null);
+if(send&&callChannel)await sendCallSignal("end",null,{all:true});
 callPeers.forEach(pc=>pc.close());callPeers.clear();callPendingIce.clear();
 if(callLocalStream){callLocalStream.getTracks().forEach(t=>t.stop());callLocalStream=null;}
 const local=document.getElementById("localCallVideo");if(local)local.srcObject=null;
@@ -574,7 +582,7 @@ document.getElementById("incomingCallActions").classList.remove("hidden");docume
 callMuted=false;callCameraOff=false;callInviterId=null;
 }
 function stopCallChannel(){
-if(callLocalStream||callPeers.size)endChatCall(false);
+endChatCall(false);
 if(callChannel){callChannel.unsubscribe();callChannel=null;}
 callRoomId=null;callIsGroup=false;
 }
