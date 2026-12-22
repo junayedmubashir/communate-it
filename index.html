@@ -498,15 +498,14 @@ const room=activeGroupId||activeChatId;if(!room||!currentUser)return;
 if(callLocalStream){chatMsg("A call is already active.");return;}
 try{
 callModeVideo=!!video;setupCallChannel(room,!!activeGroupId);
-callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callModeVideo});
-document.getElementById("localCallVideo").srcObject=callLocalStream;
+document.getElementById("localCallVideo").srcObject=null;
 document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVideo);
 document.getElementById("remoteCallGrid").replaceChildren();
 document.getElementById("callTitle").textContent=callModeVideo?(activeGroupId?"Group video call":"Video call"):(activeGroupId?"Group audio call":"Audio call");
-document.getElementById("callStatus").textContent=activeGroupId?"Calling group members...":"Calling...";
+document.getElementById("callStatus").textContent=activeGroupId?"Waiting for a group member to accept...":"Waiting for the other person to accept...";
 showCallOverlay(false);
 await sendCallSignal("invite",null,{video:callModeVideo});
-}catch(e){chatMsg("Could not start call: "+(e.message||"Please allow camera/microphone access."));await endChatCall();}
+}catch(e){chatMsg("Could not send call request: "+(e.message||"Please try again."));await endChatCall();}
 }
 async function handleCallSignal(p){
 if(p.type==="invite"){
@@ -520,9 +519,23 @@ document.getElementById("remoteCallGrid").replaceChildren();
 showCallOverlay(true);return;
 }
 if(p.type==="accept"){
-if(!callLocalStream)return;
+try{
+if(!callLocalStream){
+callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callModeVideo});
+document.getElementById("localCallVideo").srcObject=callLocalStream;
+document.getElementById("localCallVideo").classList.toggle("hidden",!callModeVideo);
+document.getElementById("callStatus").textContent="Accepted. Connecting...";
+document.getElementById("incomingCallActions").classList.add("hidden");
+document.getElementById("activeCallActions").classList.remove("hidden");
+}
 const pc=await ensureCallPeer(p.from);const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-await sendCallSignal("offer",p.from,{description:pc.localDescription.toJSON()});return;
+await sendCallSignal("offer",p.from,{description:pc.localDescription.toJSON()});
+}catch(error){
+document.getElementById("callStatus").textContent="Could not access microphone/camera.";
+await sendCallSignal("decline",p.from);
+if(!callIsGroup)await endChatCall(false);
+}
+return;
 }
 if(p.type==="offer"){
 const pc=await ensureCallPeer(p.from);await pc.setRemoteDescription(p.description);
