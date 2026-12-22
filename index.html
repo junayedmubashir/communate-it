@@ -78,6 +78,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <h2>Welcome to Communate it!</h2>
 <p id="welcome"></p>
 <p id="profileInfo"></p>
+<button id="showFriendsBtn" onclick="document.getElementById('friendsPanel').scrollIntoView({behavior:'smooth'});document.getElementById('friendUsername').focus();" style="background:#8b7cf6;color:white">👥 Add Friend / My Friends</button>
 
 <div id="friendsPanel" style="margin:18px 0;padding:16px;background:#111a2d;border-radius:12px;text-align:left">
 <h3 style="margin-top:0;color:#55e6c1">Friends</h3>
@@ -103,7 +104,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="chat-status" id="partnerStatus">Connected · Random chat</div>
 </div>
 </div>
-<button id="exitChatBtn" onclick="exitChat()">← Exit chat</button>
+<div style="display:flex;gap:8px;align-items:center"><button id="chatAddFriendBtn" onclick="addChatPartner()" style="width:auto;margin:0;padding:10px 12px;background:#55e6c1;color:#07111e">＋ Add Friend</button><button id="exitChatBtn" onclick="exitChat()">← Exit chat</button></div>
 </div>
 
 <div class="chat-note" id="chatRoomNote">You are connected. Say hello!</div>
@@ -123,7 +124,7 @@ const SUPABASE_URL="https://xaxlainolsqselumiudj.supabase.co";
 const SUPABASE_KEY="sb_publishable_iAAcnVeCx1zwECuCUn14bg_KRwXTypf";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-let currentUser=null,activeChatId=null,activeGroupId=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
+let currentUser=null,activeChatId=null,activeGroupId=null,currentPartnerUsername=null,matchTimer=null,messageTimer=null,partnerTimer=null,presenceTimer=null,groupMatchTimer=null,friendsTimer=null;
 let searchStartedAt=null,searching=false,checkingMatch=false;
 let loadingMessages=false,sendingMessage=false,groupSearching=false,checkingGroup=false;
 
@@ -289,8 +290,10 @@ finally{checkingMatch=false}
 function openChat(chatId){
 if(activeChatId||activeGroupId)return;
 activeGroupId=null;
+currentPartnerUsername=null;
 activeChatId=chatId;
 searching=false;
+document.getElementById("chatAddFriendBtn").classList.remove("hidden");
 
 if(matchTimer){clearInterval(matchTimer);matchTimer=null}
 
@@ -326,9 +329,11 @@ const {data:room,error:roomError}=await db.from("chats")
 if(roomError)throw roomError;
 const partnerId=room.user1===currentUser.id?room.user2:room.user1;
 const {data:partner,error}=await db.from("profiles")
-.select("is_online,last_seen").eq("id",partnerId).maybeSingle();
+.select("username,is_online,last_seen").eq("id",partnerId).maybeSingle();
 if(error)throw error;
 if(activeChatId===chatId){
+currentPartnerUsername=partner?.username||null;
+document.getElementById("chatAddFriendBtn").classList.remove("hidden");
 document.getElementById("chatPartnerName").textContent="Anonymous";
 const recent=partner&&partner.last_seen&&(Date.now()-new Date(partner.last_seen).getTime()<90000);
 document.getElementById("partnerStatus").textContent=
@@ -336,6 +341,7 @@ partner&&partner.is_online&&recent?"🟢 Online":partner&&partner.last_seen?"Las
 }
 }catch(error){
 if(activeChatId===chatId){
+currentPartnerUsername=null;
 document.getElementById("chatPartnerName").textContent="Anonymous";
 }
 }
@@ -488,6 +494,17 @@ if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId))documen
 }
 
 
+
+async function addChatPartner(){
+if(!currentPartnerUsername){chatMsg("Could not find this chat partner. Please try again.");return;}
+const {error}=await db.rpc("send_friend_request",{p_username:currentPartnerUsername});
+if(error){chatMsg(error.message);return;}
+const btn=document.getElementById("chatAddFriendBtn");
+btn.textContent="✓ Request Sent";
+btn.disabled=true;
+chatMsg("Friend request sent!");
+}
+
 async function sendFriendRequest(){
 const input=document.getElementById("friendUsername");
 const username=input.value.trim();
@@ -590,6 +607,8 @@ document.getElementById("cancelGroupBtn").classList.add("hidden");
 document.getElementById("chatBox").classList.remove("hidden");
 document.getElementById("messages").replaceChildren();
 document.getElementById("messageInput").value="";
+currentPartnerUsername=null;
+document.getElementById("chatAddFriendBtn").classList.add("hidden");
 document.getElementById("chatPartnerName").textContent="Random Group";
 document.getElementById("partnerStatus").textContent="4 members · Same age group";
 document.getElementById("chatRoomNote").textContent="Be respectful. Everyone in this room can see your messages.";
