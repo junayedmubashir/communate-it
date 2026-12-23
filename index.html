@@ -1035,6 +1035,7 @@ currentPartnerId=null;
 document.getElementById("reportPartnerBtn").disabled=true;
 document.getElementById("blockPartnerBtn").disabled=true;
 activeChatId=chatId;
+renderedMessageSignature="";
 startTypingChannel(chatId,false);
 searching=false;
 const addFriendBtn=document.getElementById("chatAddFriendBtn");
@@ -1061,7 +1062,7 @@ if(partnerTimer)clearInterval(partnerTimer);
 partnerTimer=setInterval(()=>loadPartnerInfo(chatId),10000);
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
-messageTimer=setInterval(loadMessages,2500);
+messageTimer=setInterval(loadMessages,5000);
 }
 
 async function updatePresence(isOnline){
@@ -1153,7 +1154,7 @@ if(error)chatMsg("You left the room. Room status update: "+error.message);
 }
 
 async function loadMessages(){
-if((!activeChatId&&!activeGroupId)||loadingMessages)return;
+if((!activeChatId&&!activeGroupId)||loadingMessages||document.visibilityState==="hidden")return;
 loadingMessages=true;
 const roomId=activeChatId;
 const groupId=activeGroupId;
@@ -1180,6 +1181,9 @@ const {data:groupData,error:groupMsgError}=await db.from("group_messages")
 .select("id,sender_id,content,created_at").eq("room_id",groupId).order("created_at",{ascending:true});
 if(groupMsgError)throw groupMsgError;
 if(activeGroupId!==groupId)return;
+const groupSignature=JSON.stringify((groupData||[]).map(item=>[item.id,item.content]));
+if(groupSignature===renderedMessageSignature)return;
+renderedMessageSignature=groupSignature;
 const groupBox=document.getElementById("messages");
 groupBox.replaceChildren();
 for(const item of (groupData||[])){
@@ -1245,6 +1249,9 @@ if(seenError)console.warn("Read receipt update failed:",seenError.message);
 else (data||[]).forEach(item=>{if(incomingIds.includes(item.id))item.seen_at=seenAt;});
 }
 
+const messageSignature=JSON.stringify((data||[]).map(item=>[item.id,item.content,item.seen_at]));
+if(messageSignature===renderedMessageSignature)return;
+renderedMessageSignature=messageSignature;
 const box=document.getElementById("messages");
 box.replaceChildren();
 
@@ -1345,6 +1352,7 @@ await loadMessages();
 const E2EE_DB_NAME="communate-it-crypto-v1";
 const E2EE_STORE="identities";
 const decryptedMessageCache=new Map();
+let renderedMessageSignature="";
 let cryptoIdentityReady=false;
 let cryptoIdentityError="";
 const cryptoPublicKeyCache=new Map();
@@ -1708,7 +1716,7 @@ chatMsg(error?"Could not cancel group search: "+error.message:"Group search canc
 }
 
 async function openGroupChat(roomId){
-activeChatId=null;activeGroupId=roomId;searching=false;groupSearching=false;
+activeChatId=null;activeGroupId=roomId;renderedMessageSignature="";searching=false;groupSearching=false;
 startTypingChannel(roomId,true);
 if(matchTimer){clearInterval(matchTimer);matchTimer=null;}
 if(partnerTimer){clearInterval(partnerTimer);partnerTimer=null;}
@@ -1727,7 +1735,7 @@ document.getElementById("chatRoomNote").textContent=cryptoIdentityReady?"🔒 Ne
 document.getElementById("sendBtn").disabled=false;
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
-messageTimer=setInterval(loadMessages,2500);
+messageTimer=setInterval(loadMessages,5000);
 }
 
 async function logout(){
