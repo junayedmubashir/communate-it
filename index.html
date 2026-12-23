@@ -1062,7 +1062,7 @@ if(partnerTimer)clearInterval(partnerTimer);
 partnerTimer=setInterval(()=>loadPartnerInfo(chatId),10000);
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
-messageTimer=setInterval(loadMessages,5000);
+messageTimer=setInterval(loadMessages,2000);
 }
 
 async function updatePresence(isOnline){
@@ -1735,7 +1735,7 @@ document.getElementById("chatRoomNote").textContent=cryptoIdentityReady?"🔒 Ne
 document.getElementById("sendBtn").disabled=false;
 loadMessages();
 if(messageTimer)clearInterval(messageTimer);
-messageTimer=setInterval(loadMessages,5000);
+messageTimer=setInterval(loadMessages,2000);
 }
 
 async function logout(){
