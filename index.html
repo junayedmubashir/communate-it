@@ -1189,7 +1189,7 @@ const who=document.createElement("small");
 who.style.cssText="display:block;font-size:10px;opacity:.7;margin-bottom:4px";
 who.textContent=item.sender_id===currentUser.id?"You":(aliases[item.sender_id]||"Member");
 const body=document.createElement("div");
-const clearContent=await decryptChatContent(item.content,groupId,item.sender_id);
+const clearContent=decryptedMessageCache.has(item.id)?decryptedMessageCache.get(item.id):await decryptChatContent(item.content,groupId,item.sender_id);
 const parsed=decodeMessageContent(clearContent);
 decryptedMessageCache.set(item.id,clearContent);
 appendReplyQuote(body,parsed.reply);
@@ -1252,7 +1252,7 @@ for(const item of (data||[])){
 const line=document.createElement("div");
 line.className="msg"+(item.sender_id===currentUser.id?" mine":"");
 const body=document.createElement("div");
-const clearContent=await decryptChatContent(item.content,roomId,item.sender_id);
+const clearContent=decryptedMessageCache.has(item.id)?decryptedMessageCache.get(item.id):await decryptChatContent(item.content,roomId,item.sender_id);
 const parsed=decodeMessageContent(clearContent);
 decryptedMessageCache.set(item.id,clearContent);
 appendReplyQuote(body,parsed.reply);
