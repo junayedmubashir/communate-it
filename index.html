@@ -304,6 +304,42 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 .admin-report-actions .admin-review{background:#344d70;color:#eef5ff}
 .admin-report-actions .admin-resolve{background:#168b78;color:#fff}
 .admin-report-actions .admin-dismiss{background:#513447;color:#ffdce5}
+
+/* White, clean chat theme and larger always-ready composer */
+:root{color-scheme:light;--ink:#172033;--muted:#64748b;--panel:#fff;--line:#e2e8f0;--mint:#0f9f86;--violet:#7867d8}
+html,body{background:#f5f7fb!important;color:#172033!important}
+body{background:#f5f7fb!important;color:#172033!important}
+body:before{display:none!important}
+#brandLoader{background:#fff!important}.loader-caption{color:#334155!important}
+.site-brand h1{background:none!important;color:#0f766e!important;-webkit-text-fill-color:#0f766e!important}
+.brand-tagline,header>p:last-child{color:#64748b!important}
+.creator-bio,.creator-footer,.box,#dashboard,#authBox{background:#fff!important;color:#172033!important;border:1px solid #e2e8f0!important;box-shadow:0 8px 28px rgba(15,23,42,.07)!important}
+.creator-bio p,.creator-footer p,.box>p,#welcome{color:#475569!important}
+.box h2,.creator-footer h2{color:#172033!important}
+input,select,textarea{background:#fff!important;color:#172033!important;border:1px solid #cbd5e1!important}
+input::placeholder,textarea::placeholder{color:#94a3b8!important}
+input:focus,select:focus,textarea:focus{background:#fff!important;border-color:#0f9f86!important;box-shadow:0 0 0 3px rgba(15,159,134,.12)!important}
+#chatBox{background:#fff!important;color:#172033!important}
+.chat-header,.chat-compose,.quick-replies,#chatRoomNote,.chat-note{background:#fff!important;color:#334155!important;border-color:#e2e8f0!important;box-shadow:none!important}
+.chat-partner{color:#172033!important}.chat-status{color:#64748b!important}
+#messages{background:#f5f7fb!important}
+.msg{background:#fff!important;color:#172033!important;border:1px solid #e2e8f0!important;box-shadow:0 2px 8px rgba(15,23,42,.05)!important}
+.msg.mine{background:#dcfce7!important;color:#14532d!important;border-color:#bbf7d0!important}
+.msg-menu{background:#fff!important;border:1px solid #e2e8f0!important;box-shadow:0 8px 24px rgba(15,23,42,.14)!important}
+.msg-menu button{color:#334155!important}.msg-menu button:hover{background:#f1f5f9!important}
+.msg-menu button.danger{color:#dc2626!important}
+.reply-preview{background:#f1f5f9!important;color:#334155!important}
+.quick-reply{background:#f8fafc!important;color:#334155!important;border-color:#cbd5e1!important}
+#messageInput{min-height:88px!important;max-height:180px!important;background:#fff!important;color:#172033!important;border-color:#cbd5e1!important;border-radius:16px!important;padding:16px!important;align-self:stretch!important}
+.chat-compose{align-items:stretch!important;gap:9px!important}
+.composer-menu-wrap{position:relative;flex:none;align-self:stretch}
+.composer-menu-toggle{width:48px!important;min-width:48px!important;height:88px!important;margin:0!important;border:1px solid #cbd5e1!important;border-radius:14px!important;background:#f8fafc!important;color:#334155!important;font-size:25px!important;box-shadow:none!important}
+.composer-tools-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:30;min-width:150px;padding:9px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 28px rgba(15,23,42,.16);display:flex;flex-direction:column;gap:7px}
+.composer-tools-menu.hidden{display:none!important}
+.composer-tools-menu .emoji-toggle,.composer-tools-menu .chat-tool{width:100%!important;min-width:0!important;height:auto!important;min-height:40px!important;margin:0!important;padding:9px 11px!important;text-align:left!important;border-radius:9px!important;background:#f8fafc!important;color:#334155!important;border:1px solid #e2e8f0!important;font-size:13px!important;box-shadow:none!important}
+.composer-tools-menu .chat-tools{display:flex;flex-direction:column;gap:7px}
+#sendBtn{align-self:stretch!important;min-height:88px!important}
+@media(max-width:600px){#messageInput{min-height:76px!important;max-height:150px!important}.composer-menu-toggle{height:76px!important;min-width:42px!important;width:42px!important}#sendBtn{min-height:76px!important;min-width:58px!important}}
 </style>
 </head>
 <body>
@@ -447,13 +483,16 @@ header:before{content:"";position:absolute;z-index:-1;left:50%;top:-36px;transfo
 <div class="chat-compose">
 <div id="replyPreview" class="reply-preview"><span id="replyPreviewText"></span><button type="button" onclick="cancelReply()" aria-label="Cancel reply">✕</button></div>
 <div id="emojiPicker" class="emoji-picker hidden" aria-label="Choose an emoji"><button type="button" onclick='insertChatEmoji("😀")'>😀</button><button type="button" onclick='insertChatEmoji("😂")'>😂</button><button type="button" onclick='insertChatEmoji("🥰")'>🥰</button><button type="button" onclick='insertChatEmoji("😍")'>😍</button><button type="button" onclick='insertChatEmoji("😉")'>😉</button><button type="button" onclick='insertChatEmoji("😊")'>😊</button><button type="button" onclick='insertChatEmoji("😎")'>😎</button><button type="button" onclick='insertChatEmoji("😭")'>😭</button><button type="button" onclick='insertChatEmoji("😡")'>😡</button><button type="button" onclick='insertChatEmoji("🥳")'>🥳</button><button type="button" onclick='insertChatEmoji("❤️")'>❤️</button><button type="button" onclick='insertChatEmoji("💕")'>💕</button><button type="button" onclick='insertChatEmoji("👍")'>👍</button><button type="button" onclick='insertChatEmoji("👎")'>👎</button><button type="button" onclick='insertChatEmoji("🙏")'>🙏</button><button type="button" onclick='insertChatEmoji("👏")'>👏</button><button type="button" onclick='insertChatEmoji("🔥")'>🔥</button><button type="button" onclick='insertChatEmoji("🎉")'>🎉</button><button type="button" onclick='insertChatEmoji("✨")'>✨</button><button type="button" onclick='insertChatEmoji("💯")'>💯</button></div>
-<button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊</button>
+<div class="composer-menu-wrap">
+<button id="composerMenuToggle" type="button" class="composer-menu-toggle" aria-label="More chat tools" title="More options" onclick="toggleComposerTools()">⋮</button>
+<div id="composerToolsMenu" class="composer-tools-menu hidden">
+<button id="emojiToggle" type="button" class="emoji-toggle" aria-label="Open emoji picker" title="Emoji" onclick="toggleEmojiPicker()">😊 Emoji</button>
 <div class="chat-tools" aria-label="Chat tools">
 <input id="chatMediaInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="uploadChatPhoto(event)">
-<button type="button" class="chat-tool" title="Send photo" aria-label="Send photo" onclick="document.getElementById('chatMediaInput').click()">📷</button>
-<button type="button" class="chat-tool" title="Audio call" aria-label="Audio call" onclick="startChatCall(false)">📞</button>
-<button type="button" class="chat-tool" title="Video call" aria-label="Video call" onclick="startChatCall(true)">📹</button>
-</div>
+<button type="button" class="chat-tool" title="Send photo" aria-label="Send photo" onclick="document.getElementById('chatMediaInput').click()">📷 Photo</button>
+<button type="button" class="chat-tool" title="Audio call" aria-label="Audio call" onclick="startChatCall(false)">📞 Audio</button>
+<button type="button" class="chat-tool" title="Video call" aria-label="Video call" onclick="startChatCall(true)">📹 Video</button>
+</div></div></div>
 <textarea id="messageInput" rows="1" maxlength="2000" placeholder="Write a message..." onkeydown="handleMessageKey(event)" oninput="notifyTyping()"></textarea>
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
@@ -1116,6 +1155,10 @@ document.getElementById("chatPartnerName").textContent="Anonymous";
 }
 }
 
+function toggleComposerTools(){
+const menu=document.getElementById("composerToolsMenu");
+menu.classList.toggle("hidden");
+}
 function toggleEmojiPicker(){
 const picker=document.getElementById('emojiPicker');
 picker.classList.toggle('hidden');
@@ -1308,6 +1351,9 @@ const reply=document.createElement("button");reply.type="button";reply.textConte
 reply.addEventListener("click",()=>{menu.classList.add("hidden");setReplyTarget(item,author);});
 menu.appendChild(reply);
 if(item.sender_id===currentUser.id){
+const edit=document.createElement("button");edit.type="button";edit.textContent="✎ Edit message";
+edit.addEventListener("click",()=>{menu.classList.add("hidden");editChatMessage(item.id,isGroup);});
+menu.appendChild(edit);
 const del=document.createElement("button");del.type="button";del.className="danger";del.textContent="Delete for everyone";
 del.addEventListener("click",()=>{menu.classList.add("hidden");deleteChatMessage(item.id,isGroup);});
 menu.appendChild(del);
@@ -1344,6 +1390,31 @@ const {error}=await db.from("user_blocks").insert({blocker_id:currentUser.id,blo
 if(error){chatMsg("Could not block user: "+error.message);return;}
 chatMsg("User blocked. This chat has been closed.");
 await exitChat();
+}
+
+async function editChatMessage(messageId,isGroup){
+if(!currentUser||!messageId)return;
+const oldContent=decryptedMessageCache.get(messageId);
+if(typeof oldContent!=="string"){chatMsg("This message is not available to edit.");return;}
+const parsed=decodeMessageContent(oldContent);
+const nextText=window.prompt("Edit your message:",parsed.text);
+if(nextText===null)return;
+const clean=nextText.trim();
+if(!clean||clean.length>2000){chatMsg("Message must contain 1–2,000 characters.");return;}
+const updatedContent=(parsed.reply?"[[REPLY:"+encodeURIComponent(JSON.stringify(parsed.reply))+"]]":"")+clean;
+const roomId=isGroup?activeGroupId:activeChatId;
+if(!roomId)return;
+try{
+const encryptedContent=await encryptChatContent(updatedContent,roomId,!!isGroup);
+const result=isGroup
+?await db.from("group_messages").update({content:encryptedContent}).eq("id",messageId).eq("room_id",roomId).eq("sender_id",currentUser.id)
+:await db.from("messages").update({content:encryptedContent}).eq("id",messageId).eq("chat_id",roomId).eq("sender_id",currentUser.id);
+if(result.error)throw result.error;
+decryptedMessageCache.delete(messageId);
+renderedMessageSignature="";
+chatMsg("Message updated.");
+await loadMessages();
+}catch(error){chatMsg("Could not edit message: "+error.message);}
 }
 
 async function deleteChatMessage(messageId,isGroup){
@@ -1598,11 +1669,12 @@ if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId)){
 input.value="";
 cancelReply();
 await loadMessages();
+input.focus();
 }
 }catch(error){chatMsg("Send error: "+error.message)}
 finally{
 sendingMessage=false;
-if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId))document.getElementById("sendBtn").disabled=false;
+if((groupId&&activeGroupId===groupId)||(!groupId&&activeChatId===roomId)){document.getElementById("sendBtn").disabled=false;input.focus();}
 }
 }
 
